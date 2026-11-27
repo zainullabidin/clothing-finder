@@ -81,6 +81,73 @@ Changes:
 Human review: Pending
 Implementation impact: Documentation only; no code, dependency, migration, database, staging or commit action.
 
+## Version 1.6 — S-02 fixture-backed vertical-slice implementation
+
+Date: 26 November 2026
+Requested and authorized by: Project owner
+Changed by: Codex autonomous implementation; pending human acceptance
+Affected slice: S-02
+Affected requirements: FR-04, FR-12, FR-13; shared contracts for S-01 and S-03
+
+Changes:
+- Established the centralized Django catalog/retrieval models, services, fixture data and public listing/detail contracts.
+- Added approved Serper request construction and safeguards without making a live Serper call or consuming allowance.
+- Implemented structured-data/metadata/HTML extraction and truthful normalization with provenance and failure records.
+- Added and applied the reviewed initial catalog migration to the shared development database.
+- Created the Kotlin/Compose Android list/detail vertical slice, including loading, empty, error, missing/unavailable and actionable route states.
+- Verified the fixture-backed backend-to-emulator flow and the aggregate backend/Android regression suites.
+
+Boundaries preserved:
+- SAPPHIRE, Outfitters and Khaadi remain disabled validation candidates pending separate live-extraction approval.
+- No access restriction was bypassed; no product fact, price, stock state or source timestamp was invented.
+- S-03 refresh orchestration, S-01 and remaining S-04 were not implemented.
+- No S-02 staging, commit or push occurred.
+
+Human review: Pending
+Implementation impact: S-02 acceptance candidate is ready for review using deterministic local fixtures; live-source validation and NFR-01 evidence remain conditional gates.
+
+## Version 1.7 — Remaining S-04 authentication implementation
+
+Date: 27 November 2026
+Requested and authorized by: Project owner
+Changed by: Codex autonomous implementation; pending human acceptance
+Affected slice: S-04
+Affected requirements: AC-09.8–AC-09.18
+
+Changes:
+- Implemented the approved self-managed email/password, required verification, recovery, JWT, logout, Google sign-in and manual-linking backend contracts.
+- Added database-backed one-time tokens, request limits, refresh rotation/blacklisting and account-isolation enforcement.
+- Added the Android authentication and Account Settings flows with Credential Manager and Android-Keystore token encryption.
+- Applied the reviewed accounts and SimpleJWT blacklist migrations.
+- Preserved public guest browsing, S-02 behavior and the prohibition on automatic email-based Google linking.
+
+Human review: Pending
+Implementation impact: remaining S-04 is ready for configured SMTP/Google integration and Android device acceptance; deployment credentials remain external inputs.
+
+## Version 1.8 — S-01 search and deterministic summarization implementation
+
+Date: 27 November 2026
+Requested and authorized by: Project owner
+Changed by: Codex autonomous implementation; pending human acceptance
+Affected slice: S-01 (next slice queued: S-03)
+Affected requirements: FR-01 (AC-01.1–AC-01.5), FR-03 (AC-03.1–AC-03.6); FR-02 remains gated
+
+Changes:
+- Added centralized `apps.catalog.services.search.get_eligible_listing_candidates` gateway enforcing FR-04 listing eligibility and BR-01 exclusion of shoes/accessories.
+- Implemented `apps.discovery` (`SearchOptionsView`, `ClothingSearchView`, `SearchRequestSerializer`, `execute_clothing_search`) preserving entered criteria, labelling closest alternatives with unmet criteria, detecting preference conflicts without silent modification, and supporting optional `city` targeting.
+- Implemented provider-independent `SearchSummarizer` and `DeterministicMockSummarizer` in `apps.discovery.services.summarizer` with sanitized non-personal `SummarizationInput` and zero external/paid AI calls.
+- Kept FR-02 AI-assisted style clarification explicitly disabled (`FR02_CLARIFICATION_ENABLED = False`).
+- Added Android search DTOs, Retrofit `SearchApi`, `SearchRepository`, `SearchViewModel`, `SearchScreen`, and navigation entry from `ListingListScreen` while preserving S-02 and S-04 behavior.
+- Added no database migrations; `makemigrations --check --dry-run` confirmed zero schema drift.
+
+Boundaries preserved:
+- S-03 freshness triggering/orchestration was not started.
+- Live AI provider selection, privacy policy, FR-02 client evidence, and live retailer extraction remain gated.
+- No files were staged, committed, pushed, reset, or cleaned.
+
+Human review: Pending (`Under Review`)
+Implementation impact: S-01 is ready for human acceptance and pre-S-03 handover.
+
 ## Version 1.4 — Phase 01-C approvals and implementation gate
 
 Date: 26 November 2026
@@ -152,3 +219,46 @@ Still pending:
 
 Human review: Pending
 Implementation impact: Documentation only; no code, dependency, migration, database, staging or commit action.
+
+## Version 1.9
+
+Date: 2026-11-27
+Requested by: Project owner
+Changed by: Antigravity (Gemini 2.5 Pro continuation agent)
+Affected slices: S-03
+Affected requirements: FR-13, NFR-04
+
+Changes:
+- Implemented S-03 Listing Freshness.
+- Created `backend/apps/catalog/services/freshness.py` with `needs_refresh`, `_perform_refresh`, `attempt_refresh_async`.
+- Created `backend/apps/catalog/tests/test_freshness.py` with 17 TDD tests.
+- Modified `backend/apps/catalog/views.py`: `ListingViewSet.retrieve` triggers non-blocking S-03 refresh for eligible listings.
+- S-03 status changed from Not Started → Under Review.
+- Plan version incremented 1.8 → 1.9.
+- Full backend regression: 89/89 tests pass.
+- Android regression: BUILD SUCCESSFUL, lint clean.
+- No new migrations, no live extraction, no staged/committed/pushed changes.
+
+Human review: Pending
+
+## Version 1.9 (S-03 Remediation & Concurrency Audit Addendum — 2026-11-27)
+
+- Updated by: Antigravity continuation session
+- Affected slices: S-03 (`Under Review`)
+- Changes:
+  - Recorded S-03 audit remediation: single `SourceCheckAttempt` per refresh (`persist_extracted_listing(..., record_attempt=False)`), `NormalizationRejected` `FAILED` handling, in-process concurrent refresh deduplication, abandoned `STARTED` cleanup (`AbandonedAttempt`), thread DB connection cleanup (`connections.close_all()`), and deterministic NFR-04 fixture-backed integration tests (`4/4 = 100.0%`).
+  - Updated `plan.md` open-item wording to reflect single-process concurrency completion, cross-process TOCTOU note (non-blocking until multi-worker topology is approved), live-source NFR-04 gate, and `AC-13.5` deferral to S-06.
+  - Preserved test evidence: `22/22` freshness tests, `94/94` backend regression, `BUILD SUCCESSFUL` Android unit/build/lint, `manage.py check` / `makemigrations --check --dry-run` / `pip check` clean.
+- Human review: Pending (`S-01`–`S-04` all `Under Review`)
+
+## Version 2.0 (S-05 Favourite Management — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-05 (`Under Review`)
+- Changes:
+  - Implemented S-05 backend (`/api/v1/favourites/` and `/api/v1/favourites/{id}/`) in `apps/wardrobe` with JWT auth, user isolation, duplicate prevention, and `ListingSerializer` reuse.
+  - Implemented S-05 Android data layer (`FavouriteDtos`, `FavouriteApi`, `FavouriteRepository`), `AppContainer.favourites`, `FavouritesViewModel`, `FavouritesScreen`, shared favourite state on `ListingListViewModel` / `ListingDetailViewModel` / `ListingScreens`, and `AppNavigation` `"favourites"` route + logout cache clear.
+  - Added 6 backend tests (`apps.wardrobe`) and 2 Android test suites (`FavouriteRepositoryTest`, `FavouritesViewModelTest`).
+  - Full backend regression: `100/100` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL`.
+  - Updated `S-05` status in `plan.md` from `Not Started` → `Under Review`. S-06, S-07, and S-08 remain `Not Started`.
+- Human review: Pending

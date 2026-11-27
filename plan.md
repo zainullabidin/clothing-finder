@@ -1,8 +1,8 @@
 # Clothing Finder — Master Implementation Plan
 
-Version: 1.4
+Version: 1.9
 Baseline: D4 corrected 16-slice implementation baseline
-Status: Phase 01-C defaults and execution gate recorded; implementation remains blocked on the shared-database migration decision and explicit authorization.
+Status: S-01 search and deterministic mocked summarization, S-02, S-03 Listing Freshness, and S-04 are implemented and under human review; live retailer extraction and FR-02 clarification remain gated.
 
 ## 0. Product objective
 
@@ -46,10 +46,10 @@ Unless a slice section states an additional approved condition, its acceptance b
 
 | ID | Slice | Requirements | Owner | Initial status |
 |---|---|---|---|---|
-| S-01 | Search & Style Clarification | FR-01, FR-02, FR-03 | B | Not Started |
-| S-02 | Product Listings & Purchase Routes | FR-04, FR-12, FR-13 | A | Not Started |
-| S-03 | Listing Freshness | FR-13, NFR-04 | D | Not Started |
-| S-04 | Authentication & Account Access | FR-09, FR-10, FR-15, FR-16 foundation | C | Not Started |
+| S-01 | Search & Style Clarification | FR-01, FR-02, FR-03 | B | Under Review |
+| S-02 | Product Listings & Purchase Routes | FR-04, FR-12, FR-13 | A | Under Review |
+| S-03 | Listing Freshness | FR-13, NFR-04 | D | Under Review |
+| S-04 | Authentication & Account Access | FR-09, FR-10, FR-15, FR-16 foundation | C | Under Review |
 
 S-01:
 - Preserve entered search criteria.
@@ -67,6 +67,7 @@ S-02:
 - SAPPHIRE, Outfitters and Khaadi are the approved validation sample; separate human approval remains required before live extraction.
 - Display eligible listings, details, available stock information and purchase routes.
 - Google Maps uses an external link, not a dedicated Maps API.
+- The implemented acceptance candidate uses deterministic local fixtures only. No live Serper call, retailer request or paid operation occurred; candidate retailer extraction remains disabled pending separate approval.
 
 S-03:
 - Evaluate the last successful source-check timestamp.
@@ -103,7 +104,7 @@ Integration order:
 
 | ID | Slice | Requirements | Owner | Initial status |
 |---|---|---|---|---|
-| S-05 | Favourite Management | FR-09 | A | Not Started |
+| S-05 | Favourite Management | FR-09 | A | Under Review |
 | S-06 | Offline Access & Logout Protection | FR-10, NFR-02 | C | Not Started |
 | S-07 | Account Deletion | FR-16 | D | Not Started |
 | S-08 | Favourite Synchronization | FR-11 | B | Not Started |
@@ -351,7 +352,7 @@ Still unresolved or gated:
 - Per-retailer permission, extraction feasibility, field completeness, rate/cost limits and source-specific behavior.
 - Separate permission/access validation and live-extraction approval for each approved retailer candidate.
 - NFR-01 test profile and measured evidence; approved limits are not proof of compliance.
-- S-03 attempt observability, concurrency behavior and NFR-04 measurement fixtures.
+- S-03 cross-process refresh deduplication (if multi-worker/multi-instance deployment is later approved; single-process deduplication, single-attempt recording, abandoned-attempt cleanup and deterministic NFR-04 fixture coverage 4/4 = 100.0% are implemented; live-source NFR-04 measurement remains gated on source approval, and AC-13.5 offline date viewing is deferred to S-06).
 - Exact SMTP account configuration and Google OAuth client identifiers/secrets.
 - Token-family compromise detection and family-wide descendant revocation are not implemented by the approved blacklist-only Phase 01 design.
 - The shared PostgreSQL database already has Django built-in migrations applied. A human must approve a migration-safe reset/rebuild or another reviewed recovery procedure before the custom-user initial migration is generated or applied.
