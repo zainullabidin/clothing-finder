@@ -14,9 +14,10 @@ import kotlinx.coroutines.launch
 sealed interface FavouritesState {
     data object Loading : FavouritesState
     data object SignedOut : FavouritesState
-    data object Empty : FavouritesState
+    data class Empty(val fromCache: Boolean = false) : FavouritesState
     data class Content(
         val favourites: List<FavouriteDto>,
+        val fromCache: Boolean = false,
         val actionError: String? = null,
     ) : FavouritesState
     data class Error(val message: String) : FavouritesState
@@ -34,9 +35,9 @@ class FavouritesViewModel(
                 val current = _state.value
                 if (current is FavouritesState.Content) {
                     _state.value = if (items.isEmpty()) {
-                        FavouritesState.Empty
+                        FavouritesState.Empty(fromCache = current.fromCache)
                     } else {
-                        FavouritesState.Content(items, current.actionError)
+                        FavouritesState.Content(items, fromCache = current.fromCache, actionError = current.actionError)
                     }
                 }
             }
@@ -52,8 +53,12 @@ class FavouritesViewModel(
         _state.value = FavouritesState.Loading
         viewModelScope.launch {
             _state.value = try {
-                val items = source.refresh()
-                if (items.isEmpty()) FavouritesState.Empty else FavouritesState.Content(items)
+                val batch = source.refreshWithSource()
+                if (batch.favourites.isEmpty()) {
+                    FavouritesState.Empty(fromCache = batch.fromCache)
+                } else {
+                    FavouritesState.Content(batch.favourites, fromCache = batch.fromCache)
+                }
             } catch (_: AuthenticationRequiredException) {
                 FavouritesState.SignedOut
             } catch (error: Exception) {
@@ -63,14 +68,15 @@ class FavouritesViewModel(
     }
 
     fun remove(favouriteId: String) {
+        val currentFromCache = (_state.value as? FavouritesState.Content)?.fromCache ?: false
         viewModelScope.launch {
             try {
                 source.removeFavourite(favouriteId)
                 val items = source.favourites.value
                 _state.value = if (items.isEmpty()) {
-                    FavouritesState.Empty
+                    FavouritesState.Empty(fromCache = currentFromCache)
                 } else {
-                    FavouritesState.Content(items, actionError = null)
+                    FavouritesState.Content(items, fromCache = currentFromCache, actionError = null)
                 }
             } catch (_: AuthenticationRequiredException) {
                 _state.value = FavouritesState.SignedOut
@@ -79,7 +85,11 @@ class FavouritesViewModel(
                 _state.value = if (items.isEmpty()) {
                     FavouritesState.Error(error.message ?: "Could not remove favourite.")
                 } else {
-                    FavouritesState.Content(items, actionError = error.message ?: "Could not remove favourite.")
+                    FavouritesState.Content(
+                        favourites = items,
+                        fromCache = currentFromCache,
+                        actionError = error.message ?: "Could not remove favourite.",
+                    )
                 }
             }
         }

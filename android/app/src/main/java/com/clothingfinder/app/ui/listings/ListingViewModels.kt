@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 
 sealed interface ListingListState {
     data object Loading : ListingListState
-    data object Empty : ListingListState
-    data class Content(val listings: List<ListingDto>) : ListingListState
+    data class Empty(val fromCache: Boolean = false) : ListingListState
+    data class Content(val listings: List<ListingDto>, val fromCache: Boolean = false) : ListingListState
     data class Error(val message: String) : ListingListState
 }
 
@@ -47,8 +47,12 @@ class ListingListViewModel(
         _state.value = ListingListState.Loading
         viewModelScope.launch {
             _state.value = try {
-                val listings = source.listings()
-                if (listings.isEmpty()) ListingListState.Empty else ListingListState.Content(listings)
+                val batch = source.listingsWithSource()
+                if (batch.listings.isEmpty()) {
+                    ListingListState.Empty(fromCache = batch.fromCache)
+                } else {
+                    ListingListState.Content(batch.listings, fromCache = batch.fromCache)
+                }
             } catch (error: Exception) {
                 ListingListState.Error(error.message ?: "Listing request failed")
             }
@@ -84,7 +88,7 @@ class ListingListViewModel(
 
 sealed interface ListingDetailState {
     data object Loading : ListingDetailState
-    data class Content(val listing: ListingDto) : ListingDetailState
+    data class Content(val listing: ListingDto, val fromCache: Boolean = false) : ListingDetailState
     data class Error(val message: String) : ListingDetailState
 }
 
@@ -117,7 +121,8 @@ class ListingDetailViewModel(
         _state.value = ListingDetailState.Loading
         viewModelScope.launch {
             _state.value = try {
-                ListingDetailState.Content(source.listing(id))
+                val result = source.listingWithSource(id)
+                ListingDetailState.Content(result.listing, fromCache = result.fromCache)
             } catch (error: Exception) {
                 ListingDetailState.Error(error.message ?: "Listing request failed")
             }

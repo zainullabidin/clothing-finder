@@ -62,12 +62,18 @@ fun FavouritesScreen(
                 Button(onClick = onSignIn) { Text("Sign in") }
             }
 
-            FavouritesState.Empty -> Column(
+            is FavouritesState.Empty -> Column(
                 modifier = Modifier.fillMaxSize().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text("You have no saved favourites yet.")
+                Text(
+                    if (value.fromCache) {
+                        "No stored favourites are available offline."
+                    } else {
+                        "You have no saved favourites yet."
+                    }
+                )
             }
 
             is FavouritesState.Error -> Column(
@@ -84,6 +90,15 @@ fun FavouritesScreen(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (value.fromCache) {
+                    item {
+                        Text(
+                            "Offline — showing locally stored favourites (not guaranteed current retailer information).",
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 if (value.actionError != null) {
                     item {
                         Text(value.actionError, color = MaterialTheme.colorScheme.error)

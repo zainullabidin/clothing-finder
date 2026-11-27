@@ -9,6 +9,8 @@ import com.clothingfinder.app.data.auth.AuthDataSource
 import com.clothingfinder.app.data.auth.AuthRepository
 import com.clothingfinder.app.data.auth.EncryptedAuthSessionStore
 import com.clothingfinder.app.data.auth.api.AuthApi
+import com.clothingfinder.app.data.local.OfflineCacheStore
+import com.clothingfinder.app.data.local.SqliteOfflineCacheStore
 import com.clothingfinder.app.data.search.SearchDataSource
 import com.clothingfinder.app.data.search.SearchRepository
 import com.clothingfinder.app.data.search.api.SearchApi
@@ -30,29 +32,40 @@ object AppContainer {
     private val api: ListingApi by lazy { retrofit.create(ListingApi::class.java) }
     private val searchApi: SearchApi by lazy { retrofit.create(SearchApi::class.java) }
 
-    val listings: ListingDataSource by lazy { ListingRepository(api) }
     val search: SearchDataSource by lazy { SearchRepository(searchApi) }
+
     lateinit var auth: AuthDataSource
         private set
+    lateinit var listings: ListingDataSource
+        private set
     lateinit var favourites: FavouriteDataSource
+        private set
+    lateinit var offlineCache: OfflineCacheStore
         private set
     lateinit var connectivity: ConnectivityChecker
         private set
 
     fun initialize(context: Context) {
-        if (!::auth.isInitialized) {
-            auth = AuthRepository(retrofit.create(AuthApi::class.java), EncryptedAuthSessionStore(context))
-        }
-        if (!::favourites.isInitialized) {
-            favourites = FavouriteRepository(retrofit.create(FavouriteApi::class.java), EncryptedAuthSessionStore(context))
-        }
+        val appContext = context.applicationContext
+        val sessionStore = EncryptedAuthSessionStore(appContext)
         if (!::connectivity.isInitialized) {
-            val appContext = context.applicationContext
             connectivity = ConnectivityChecker {
                 val manager = appContext.getSystemService(ConnectivityManager::class.java)
                 val capabilities = manager?.getNetworkCapabilities(manager.activeNetwork)
                 capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
             }
+        }
+        if (!::offlineCache.isInitialized) {
+            offlineCache = SqliteOfflineCacheStore(appContext)
+        }
+        if (!::auth.isInitialized) {
+            auth = AuthRepository(retrofit.create(AuthApi::class.java), sessionStore)
+        }
+        if (!::listings.isInitialized) {
+            listings = ListingRepository(api, sessionStore, connectivity, offlineCache)
+        }
+        if (!::favourites.isInitialized) {
+            favourites = FavouriteRepository(retrofit.create(FavouriteApi::class.java), sessionStore, connectivity, offlineCache)
         }
     }
 }

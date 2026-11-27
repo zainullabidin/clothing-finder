@@ -46,8 +46,8 @@ fun ListingListScreen(
     val favouriteError by viewModel.favouriteError.collectAsStateWithLifecycle()
     when (val value = state) {
         ListingListState.Loading -> LoadingListings()
-        ListingListState.Empty -> EmptyListings()
-        is ListingListState.Error -> ErrorListings(viewModel::load)
+        is ListingListState.Empty -> EmptyListings(value.fromCache)
+        is ListingListState.Error -> ErrorListings(value.message, viewModel::load)
         is ListingListState.Content -> LazyColumn(
             modifier = Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -60,6 +60,15 @@ fun ListingListScreen(
                         Button(onClick = onFavourites) { Text("Favourites") }
                         Button(onClick = onAccount) { Text("Account") }
                     }
+                }
+            }
+            if (value.fromCache) {
+                item {
+                    Text(
+                        "Offline — showing locally stored listings (may not reflect current retailer stock or prices).",
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             if (favouriteError != null) {
@@ -117,9 +126,10 @@ fun ListingDetailScreen(viewModel: ListingDetailViewModel, onBack: () -> Unit) {
     val favouriteError by viewModel.favouriteError.collectAsStateWithLifecycle()
     when (val value = state) {
         ListingDetailState.Loading -> LoadingListings()
-        is ListingDetailState.Error -> ErrorListings(viewModel::load)
+        is ListingDetailState.Error -> ErrorListings(value.message, viewModel::load)
         is ListingDetailState.Content -> ListingDetail(
             listing = value.listing,
+            fromCache = value.fromCache,
             isFavourited = isFavourited,
             favouriteError = favouriteError,
             onToggleFavourite = viewModel::toggleFavourite,
@@ -131,6 +141,7 @@ fun ListingDetailScreen(viewModel: ListingDetailViewModel, onBack: () -> Unit) {
 @Composable
 private fun ListingDetail(
     listing: ListingDto,
+    fromCache: Boolean,
     isFavourited: Boolean,
     favouriteError: String?,
     onToggleFavourite: () -> Unit,
@@ -144,6 +155,15 @@ private fun ListingDetail(
                 OutlinedButton(onClick = onToggleFavourite) {
                     Text(if (isFavourited) "Saved" else "Save")
                 }
+            }
+        }
+        if (fromCache) {
+            item {
+                Text(
+                    "Offline — showing locally stored listing details (not guaranteed current retailer information).",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         if (favouriteError != null) {
@@ -202,19 +222,27 @@ fun LoadingListings() = Column(
 ) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("Loading clothing listings…") }
 
 @Composable
-fun EmptyListings() = Column(
-    modifier = Modifier.fillMaxSize().padding(24.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
-) { Text("No eligible clothing listings are available.") }
-
-@Composable
-fun ErrorListings(onRetry: () -> Unit) = Column(
+fun EmptyListings(fromCache: Boolean = false) = Column(
     modifier = Modifier.fillMaxSize().padding(24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
 ) {
-    Text("Could not load clothing listings.")
+    Text(
+        if (fromCache) {
+            "No stored clothing listings are available offline."
+        } else {
+            "No eligible clothing listings are available."
+        }
+    )
+}
+
+@Composable
+fun ErrorListings(message: String = "Could not load clothing listings.", onRetry: () -> Unit) = Column(
+    modifier = Modifier.fillMaxSize().padding(24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+) {
+    Text(message)
     Spacer(Modifier.height(12.dp))
     Button(onClick = onRetry) { Text("Retry") }
 }

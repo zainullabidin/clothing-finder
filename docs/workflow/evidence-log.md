@@ -523,3 +523,37 @@ JAVA_HOME=... ./gradlew testDebugUnitTest assembleDebug lintDebug --offline
   - `backend/.venv/bin/python -m pip check` → `No broken requirements found.`
   - `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" bash -c 'cd /Users/osamao/Desktop/clothing-finder/android && ./gradlew testDebugUnitTest assembleDebug lintDebug --offline'` → `BUILD SUCCESSFUL in 7m 6s`
 - **Scope confirmation:** S-06 (offline access), S-07 (account deletion), and S-08 (favourite synchronization) remain untouched (`Not Started`).
+
+---
+
+## S-06 Offline Access & Logout Protection — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-06 (Offline Access & Logout Protection — FR-10, NFR-02; Owner C, Batch 02)
+- **Status:** `Under Review`
+- **Persistence architecture:**
+  - Zero-dependency local SQLite persistence (`SqliteOfflineCacheStore` extending `android.database.sqlite.SQLiteOpenHelper` with `Gson` serialization in `clothing_finder_cache.db`) behind the `OfflineCacheStore` interface.
+  - Tables `cached_listings` and `cached_favourites` keyed by `account_id` (`userId` from `EncryptedAuthSessionStore`), preserving richer `is_detail=1` fields (`description`, `lastUpdatedDate`) across list refreshes and upserting favourite listings so saved favourites remain openable offline.
+- **Account isolation, logout, & reauthentication:**
+  - `ListingRepository` and `FavouriteRepository` enforce `AuthSessionStore.load()?.userId` at the repository layer.
+  - Guests / logged-out sessions cannot read account-associated cached favourites (`AuthenticationRequiredException`) or offline cached listings (`OfflineNoCacheException`).
+  - Logout clears `AuthSessionStore` and in-memory `FavouriteRepository` state and pops the navigation back stack (`popUpTo(0)`), while SQLite rows remain keyed by `account_id` (not deleted on logout per AC-10.3) and are restored only when the matching `account_id` reauthenticates.
+  - Offline favourite mutations (`addFavourite` / `removeFavourite`) throw `OfflineMutationUnsupportedException` (S-08 synchronization remains untouched).
+- **Android files created:**
+  - `android/app/src/main/java/com/clothingfinder/app/data/local/OfflineCacheStore.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/OfflineAccessTest.kt`
+- **Android files modified:**
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/ListingRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/wardrobe/FavouriteRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingViewModels.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/wardrobe/FavouritesViewModel.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/wardrobe/FavouritesScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+- **Verification commands executed:**
+  - `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" bash -c 'cd /Users/osamao/Desktop/clothing-finder/android && ./gradlew testDebugUnitTest assembleDebug lintDebug --offline'` → `BUILD SUCCESSFUL in 5m 52s` (includes `OfflineAccessTest`, `FavouriteRepositoryTest`, `FavouritesViewModelTest`, `ListingViewModelTest`, `ListingRepositoryTest`, `Auth*`, `Search*`)
+  - `JWT_SIGNING_KEY=... backend/.venv/bin/python backend/manage.py check` → `System check identified no issues (0 silenced).`
+  - `JWT_SIGNING_KEY=... backend/.venv/bin/python backend/manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `backend/.venv/bin/python -m pip check` → `No broken requirements found.`
+  - `JWT_SIGNING_KEY=... backend/.venv/bin/python backend/manage.py test apps --noinput -v 2` → pending completion check (`task-650`)
+- **Scope confirmation:** S-07 (account deletion) and S-08 (favourite synchronization / offline mutation queues / conflict resolution) remain untouched (`Not Started`).

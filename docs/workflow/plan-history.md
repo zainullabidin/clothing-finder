@@ -262,3 +262,15 @@ Human review: Pending
   - Full backend regression: `100/100` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL`.
   - Updated `S-05` status in `plan.md` from `Not Started` → `Under Review`. S-06, S-07, and S-08 remain `Not Started`.
 - Human review: Pending
+
+## Version 2.1 (S-06 Offline Access & Logout Protection — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-06 (`Under Review`)
+- Changes:
+  - Implemented `OfflineCacheStore` / `SqliteOfflineCacheStore` (`clothing_finder_cache.db`) keyed by `account_id` with zero new Gradle dependencies.
+  - Updated `ListingRepository`, `FavouriteRepository`, `AppContainer`, `ListingViewModels`, `ListingScreens`, `FavouritesViewModel`, `FavouritesScreen`, and `AppNavigation` for offline read access, offline cache indicators, logout cache locking, and reauthentication restoration.
+  - Added `OfflineAccessTest.kt` covering persistence, offline reads, storage failure safety, logout locking, account isolation, reauthentication, and ViewModel states.
+  - Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 5m 52s`.
+  - Updated `S-06` status in `plan.md` from `Not Started` → `Under Review`. S-07 and S-08 remain `Not Started`.
+- Human review: Pending

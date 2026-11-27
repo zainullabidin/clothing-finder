@@ -105,7 +105,7 @@ fun AppNavigation() {
             val model: AccountViewModel = viewModel(factory = AuthViewModelFactory { AccountViewModel(AppContainer.auth) })
             AccountScreen(model, { navController.popBackStack() }) {
                 AppContainer.favourites.clearSessionCache()
-                navController.navigate("listings") { popUpTo("account") { inclusive = true } }
+                navController.navigate("listings") { popUpTo(0) { inclusive = true } }
             }
         }
     }
