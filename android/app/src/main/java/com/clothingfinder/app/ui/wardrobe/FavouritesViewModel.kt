@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.clothingfinder.app.data.wardrobe.AuthenticationRequiredException
 import com.clothingfinder.app.data.wardrobe.FavouriteDataSource
+import com.clothingfinder.app.data.wardrobe.FavouriteSyncStatus
 import com.clothingfinder.app.data.wardrobe.api.FavouriteDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,8 @@ class FavouritesViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<FavouritesState>(FavouritesState.Loading)
     val state: StateFlow<FavouritesState> = _state.asStateFlow()
+
+    val syncStatus: StateFlow<FavouriteSyncStatus> = source.syncStatus
 
     init {
         viewModelScope.launch {
@@ -63,6 +66,34 @@ class FavouritesViewModel(
                 FavouritesState.SignedOut
             } catch (error: Exception) {
                 FavouritesState.Error(error.message ?: "Could not load favourites.")
+            }
+        }
+    }
+
+    fun retrySync() {
+        if (!source.isSignedIn()) {
+            _state.value = FavouritesState.SignedOut
+            return
+        }
+        viewModelScope.launch {
+            try {
+                source.syncPending(manual = true)
+                val items = source.favourites.value
+                val fromCache = (_state.value as? FavouritesState.Content)?.fromCache
+                    ?: (_state.value as? FavouritesState.Empty)?.fromCache
+                    ?: false
+                _state.value = if (items.isEmpty()) {
+                    FavouritesState.Empty(fromCache = fromCache)
+                } else {
+                    FavouritesState.Content(items, fromCache = fromCache, actionError = null)
+                }
+            } catch (_: AuthenticationRequiredException) {
+                _state.value = FavouritesState.SignedOut
+            } catch (error: Exception) {
+                val current = _state.value
+                if (current is FavouritesState.Content) {
+                    _state.value = current.copy(actionError = error.message ?: "Could not sync favourites.")
+                }
             }
         }
     }

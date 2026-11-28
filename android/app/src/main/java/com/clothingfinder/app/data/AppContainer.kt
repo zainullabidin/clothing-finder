@@ -2,8 +2,13 @@ package com.clothingfinder.app.data
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import com.clothingfinder.app.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.clothingfinder.app.data.api.ListingApi
 import com.clothingfinder.app.data.auth.AuthDataSource
 import com.clothingfinder.app.data.auth.AuthRepository
@@ -45,6 +50,9 @@ object AppContainer {
     lateinit var connectivity: ConnectivityChecker
         private set
 
+    private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var networkCallbackRegistered = false
+
     fun initialize(context: Context) {
         val appContext = context.applicationContext
         val sessionStore = EncryptedAuthSessionStore(appContext)
@@ -66,6 +74,19 @@ object AppContainer {
         }
         if (!::favourites.isInitialized) {
             favourites = FavouriteRepository(retrofit.create(FavouriteApi::class.java), sessionStore, connectivity, offlineCache)
+        }
+        if (!networkCallbackRegistered) {
+            networkCallbackRegistered = true
+            val manager = appContext.getSystemService(ConnectivityManager::class.java)
+            runCatching {
+                manager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        syncScope.launch {
+                            runCatching { favourites.syncPending(manual = false) }
+                        }
+                    }
+                })
+            }
         }
     }
 }

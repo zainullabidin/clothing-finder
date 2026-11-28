@@ -12,11 +12,11 @@ import com.clothingfinder.app.data.api.StockDto
 import com.clothingfinder.app.data.auth.AuthSession
 import com.clothingfinder.app.data.auth.AuthSessionStore
 import com.clothingfinder.app.data.local.OfflineCacheStore
+import com.clothingfinder.app.data.local.PendingFavouriteOp
 import com.clothingfinder.app.data.wardrobe.AuthenticationRequiredException
 import com.clothingfinder.app.data.wardrobe.FavouriteBatch
 import com.clothingfinder.app.data.wardrobe.FavouriteDataSource
 import com.clothingfinder.app.data.wardrobe.FavouriteRepository
-import com.clothingfinder.app.data.wardrobe.OfflineMutationUnsupportedException
 import com.clothingfinder.app.data.wardrobe.api.FavouriteApi
 import com.clothingfinder.app.data.wardrobe.api.FavouriteDto
 import com.clothingfinder.app.ui.listings.ListingDetailState
@@ -100,6 +100,27 @@ private class InMemoryCacheStore : OfflineCacheStore {
     override fun clearAccount(accountId: String) {
         listingsByAccount.remove(accountId)
         favouritesByAccount.remove(accountId)
+        pendingByAccount.remove(accountId)
+    }
+
+    private val pendingByAccount = mutableMapOf<String, LinkedHashMap<String, PendingFavouriteOp>>()
+
+    override fun enqueuePendingFavouriteOp(op: PendingFavouriteOp) {
+        val map = pendingByAccount.getOrPut(op.accountId) { linkedMapOf() }
+        map[op.listingId] = op
+    }
+
+    override fun getPendingFavouriteOps(accountId: String): List<PendingFavouriteOp> =
+        pendingByAccount[accountId]?.values?.sortedBy { it.createdAtMs } ?: emptyList()
+
+    override fun removePendingFavouriteOp(accountId: String, listingId: String) {
+        pendingByAccount[accountId]?.remove(listingId)
+    }
+
+    override fun recordPendingFavouriteOpFailure(accountId: String, listingId: String, error: String) {
+        val map = pendingByAccount[accountId] ?: return
+        val existing = map[listingId] ?: return
+        map[listingId] = existing.copy(retryCount = existing.retryCount + 1, lastError = error)
     }
 }
 
@@ -189,9 +210,10 @@ class OfflineAccessTest {
         assertEquals("fav-1", offlineFavs.favourites.single().id)
         assertEquals(2, server.requestCount)
 
-        // Offline favourite mutation is rejected (S-08 boundary)
-        val mutationErr = runCatching { favRepo.removeFavourite("fav-1") }.exceptionOrNull()
-        assertTrue(mutationErr is OfflineMutationUnsupportedException)
+        // Offline favourite removal updates local view immediately and queues sync (S-08)
+        favRepo.removeFavourite("fav-1")
+        assertTrue(favRepo.favourites.value.isEmpty())
+        assertEquals(1, favRepo.syncStatus.value.pendingCount)
 
         // Reconnect -> restores online API access
         online = true

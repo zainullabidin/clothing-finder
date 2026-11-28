@@ -595,3 +595,42 @@ JAVA_HOME=... ./gradlew testDebugUnitTest assembleDebug lintDebug --offline
   - `python backend/manage.py test apps --noinput -v 2` → `Ran 107 tests in 155.548s — OK`
   - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 1m 15s`
 - **Scope confirmation:** S-08 (favourite synchronization / offline mutation queues / conflict resolution) remains untouched (`Not Started`).
+
+
+---
+
+## S-08 Favourite Synchronization — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-08 (Favourite Synchronization — FR-11; Owner B, Batch 02)
+- **Status:** `Under Review`
+- **Backend verification & test:**
+  - Verified existing `FavouriteListCreateView` (`get_or_create` idempotent `POST` returning `201`/`200`) and `FavouriteDetailView` (`DELETE` returning `204`/`404`) enforce `IsAuthenticated` and user ownership.
+  - Added `test_deleted_account_cannot_recreate_or_sync_favourites` in `backend/apps/wardrobe/tests/test_favourites_api.py` confirming `401` on `GET`/`POST`/`DELETE` after account deletion.
+- **Android synchronization architecture:**
+  - Upgraded `SqliteOfflineCacheStore` (`DB_VERSION = 2`) in `OfflineCacheStore.kt` with `pending_favourite_ops` (`PRIMARY KEY (account_id, listing_id)`, `op_type` `ADD`/`REMOVE`, `favourite_id`, `created_at_ms`, `retry_count`, `last_error`).
+  - `PRIMARY KEY (account_id, listing_id)` enforces per-account isolation, prevents duplicate queued operations, and implements most-recent-user-action-wins (AC-11.8); removing an unsynced `local-` favourite cancels its pending `ADD`.
+  - Updated `SqliteOfflineCacheStore.clearAccount(accountId)` (S-07 boundary) to also delete `pending_favourite_ops` for the deleted account.
+  - Updated `FavouriteRepository` with `Mutex`-guarded `syncPending(manual)`, optimistic offline `addFavourite` / `removeFavourite`, `IOException` fallback queueing, `MAX_AUTO_RETRIES = 3`, `401` expiration handling (preserving pending ops for reauthentication), mid-sync logout/account-switch abortion, partial-failure handling, and server reconciliation (`applyPendingOps`).
+  - Registered `ConnectivityManager.NetworkCallback` in `AppContainer.initialize(context)` to trigger `favourites.syncPending()` on reconnection, and wired `AppNavigation` `"login"` `onSignedIn` to trigger `syncPending()` after reauthentication.
+  - Exposed `syncStatus: StateFlow<FavouriteSyncStatus>` and `retrySync()` in `FavouritesViewModel` and added `SyncStatusBanner` with a `"Retry sync"` button in `FavouritesScreen.kt` (AC-11.5, AC-11.6).
+- **Files created:**
+  - `android/app/src/test/java/com/clothingfinder/app/FavouriteSyncTest.kt` (9 unit tests covering offline add/remove, online sync, retry threshold & manual retry, duplicate/conflicting ops, remove-then-add, concurrent sync deduplication, reconciliation preserving newer local ops, 401 reauthentication, account switching, logout, S-07 deletion, restart persistence, and partial failures)
+- **Files modified:**
+  - `backend/apps/wardrobe/tests/test_favourites_api.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/local/OfflineCacheStore.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/wardrobe/FavouriteRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/wardrobe/FavouritesViewModel.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/wardrobe/FavouritesScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/OfflineAccessTest.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Independent audit fix:**
+  - Fixed a server-reconciliation race condition in `FavouriteRepository.kt` (`init`, `refreshWithSource()`, and `syncPending()`) so active session `userId` is re-verified and `applyPendingOps()` is re-applied after `api.favourites()` returns.
+- **Verification commands executed:**
+  - `python backend/manage.py check` → `System check identified no issues (0 silenced).`
+  - `python backend/manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python backend/manage.py test apps --noinput -v 2` → `Ran 108 tests — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL`
+- **Outstanding device-level acceptance requirements:**
+  - Physical-device / emulator verification (`connectedDebugAndroidTest`) for real `ConnectivityManager.NetworkCallback` transitions, SQLite `DB_VERSION = 2` upgrade across process restart, `SyncStatusBanner` / `Retry sync` UI, and cross-device conflict timing (PRD AC-11.8 / OQ-10) remains pending.

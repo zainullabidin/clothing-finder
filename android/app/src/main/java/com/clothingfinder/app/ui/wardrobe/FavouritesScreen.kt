@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.clothingfinder.app.data.wardrobe.FavouriteSyncStatus
 import com.clothingfinder.app.ui.listings.ListingCard
 
 @Composable
@@ -31,6 +32,8 @@ fun FavouritesScreen(
     onSignIn: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -41,6 +44,7 @@ fun FavouritesScreen(
             Text("Favourites", style = MaterialTheme.typography.headlineMedium)
         }
         Spacer(Modifier.height(12.dp))
+        SyncStatusBanner(syncStatus = syncStatus, onRetrySync = viewModel::retrySync)
         when (val value = state) {
             FavouritesState.Loading -> Column(
                 modifier = Modifier.fillMaxSize(),
@@ -114,5 +118,37 @@ fun FavouritesScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SyncStatusBanner(
+    syncStatus: FavouriteSyncStatus,
+    onRetrySync: () -> Unit,
+) {
+    if (syncStatus.isSyncing) {
+        Text(
+            "Synchronizing pending favourite changes…",
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(8.dp))
+    } else if (syncStatus.hasPersistentFailure) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Text(
+                syncStatus.lastError ?: "Favourite synchronization failed after multiple attempts.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(4.dp))
+            OutlinedButton(onClick = onRetrySync) { Text("Retry sync") }
+        }
+    } else if (syncStatus.pendingCount > 0) {
+        Text(
+            "${syncStatus.pendingCount} favourite change(s) pending synchronization.",
+            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(8.dp))
     }
 }

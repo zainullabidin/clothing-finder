@@ -166,3 +166,22 @@ class FavouriteApiTests(APITestCase):
         self.assertEqual(bad_uuid.status_code, 400)
         self.assertEqual(missing_listing.status_code, 400)
         self.assertEqual(empty_payload.status_code, 400)
+
+    def test_deleted_account_cannot_recreate_or_sync_favourites(self):
+        fav = Favourite.objects.create(user=self.user_a, listing=self.listing)
+        self._auth(self.user_a)
+        self.user_a.delete()
+
+        list_resp = self.client.get(reverse("wardrobe:favourite-list"))
+        create_resp = self.client.post(
+            reverse("wardrobe:favourite-list"),
+            {"listing_id": str(self.listing.id)},
+            format="json",
+        )
+        delete_resp = self.client.delete(
+            reverse("wardrobe:favourite-detail", kwargs={"pk": fav.id})
+        )
+        self.assertEqual(list_resp.status_code, 401)
+        self.assertEqual(create_resp.status_code, 401)
+        self.assertEqual(delete_resp.status_code, 401)
+        self.assertFalse(Favourite.objects.filter(pk=fav.id).exists())

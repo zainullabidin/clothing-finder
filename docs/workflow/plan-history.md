@@ -287,3 +287,18 @@ Human review: Pending
   - Backend regression: `107/107` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 1m 15s`.
   - Updated `S-07` status in `plan.md` from `Not Started` → `Under Review`. S-08 remains `Not Started`.
 - Human review: Pending
+
+
+## Version 2.3 (S-08 Favourite Synchronization — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-08 (`Under Review`)
+- Changes:
+  - Added `pending_favourite_ops` table (`DB_VERSION = 2`) in `OfflineCacheStore.kt` with `clearAccount` cleanup for S-07 deletion safety.
+  - Implemented offline favourite addition/removal queueing, `Mutex`-protected `syncPending`, `MAX_AUTO_RETRIES = 3`, `401` reauthentication preservation, account isolation, and server reconciliation in `FavouriteRepository.kt`.
+  - Wired `ConnectivityManager.NetworkCallback` auto-sync in `AppContainer.kt`, post-login sync in `AppNavigation.kt`, and `SyncStatusBanner` / `retrySync()` in `FavouritesViewModel.kt` + `FavouritesScreen.kt`.
+  - Added `FavouriteSyncTest.kt` (9 scenarios) and `test_deleted_account_cannot_recreate_or_sync_favourites` in `test_favourites_api.py`.
+  - Fixed server-reconciliation race condition in `FavouriteRepository.kt` during independent audit.
+  - Backend regression: `108/108` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL`.
+  - Updated `S-08` status in `plan.md` from `Not Started` → `Under Review`.
+- Human review: Pending (physical-device / instrumented acceptance testing pending)

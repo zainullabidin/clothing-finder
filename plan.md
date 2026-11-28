@@ -107,7 +107,7 @@ Integration order:
 | S-05 | Favourite Management | FR-09 | A | Under Review |
 | S-06 | Offline Access & Logout Protection | FR-10, NFR-02 | C | Under Review |
 | S-07 | Account Deletion | FR-16 | D | Under Review |
-| S-08 | Favourite Synchronization | FR-11 | B | Not Started |
+| S-08 | Favourite Synchronization | FR-11 | B | Under Review |
 
 S-05:
 - Save, view and remove authenticated-user favourites.

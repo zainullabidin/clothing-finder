@@ -1,7 +1,9 @@
 package com.clothingfinder.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -81,7 +83,9 @@ fun AppNavigation() {
         }
         composable("login") {
             val model: LoginViewModel = viewModel(factory = AuthViewModelFactory { LoginViewModel(AppContainer.auth) })
+            val scope = rememberCoroutineScope()
             LoginScreen(model, { navController.popBackStack() }, { navController.navigate("register") }, { navController.navigate("verify") }, { navController.navigate("recover") }) {
+                scope.launch { AppContainer.favourites.syncPending() }
                 navController.navigate("account") { popUpTo("login") { inclusive = true } }
             }
         }
