@@ -557,3 +557,41 @@ JAVA_HOME=... ./gradlew testDebugUnitTest assembleDebug lintDebug --offline
   - `backend/.venv/bin/python -m pip check` → `No broken requirements found.`
   - `JWT_SIGNING_KEY=... backend/.venv/bin/python backend/manage.py test apps --noinput -v 2` → pending completion check (`task-650`)
 - **Scope confirmation:** S-07 (account deletion) and S-08 (favourite synchronization / offline mutation queues / conflict resolution) remain untouched (`Not Started`).
+
+
+---
+
+## S-07 Account Deletion — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-07 (Account Deletion — FR-16; Owner D, Batch 02)
+- **Status:** `Under Review`
+- **Backend implementation:**
+  - Added `DeleteAccountView` (`DELETE /api/v1/auth/account/delete/`, `accounts-delete`) in `backend/apps/accounts/views.py` and `backend/apps/accounts/urls.py`, protected by `IsAuthenticated`.
+  - Runs in `@transaction.atomic`: calls `revoke_user_refresh_tokens(user)` to blacklist all outstanding `OutstandingToken` records for the user, then calls `user.delete()` (cascading `Favourite`, `EmailActionToken`, and `GoogleIdentity` rows while leaving `AuthRequestAttempt` digest-only rows, unrelated users, and catalog `Listing` records untouched).
+  - Does not claim backup or third-party data deletion.
+- **Android implementation & cache protection:**
+  - Added `@DELETE("api/v1/auth/account/delete/")` to `AuthApi`, `deleteAccount(): String` to `AuthDataSource` and `AuthRepository` (clearing `AuthSessionStore` only after backend confirmation so failed requests preserve session for retry), and `clearAccount(accountId)` to `OfflineCacheStore` / `SqliteOfflineCacheStore` (deleting `cached_listings` and `cached_favourites` rows for that `account_id` only).
+  - Added two-step confirmation UI (`awaitingDeleteConfirmation`, `requestDeleteAccount`, `cancelDeleteAccount`, `confirmDeleteAccount`, `deletedUserId`, `DELETED_MESSAGE`) in `AccountViewModel` and `AccountScreen`, plus `onAccountDeleted` in `AppNavigation` to clear `AppContainer.favourites.clearSessionCache()`, call `AppContainer.offlineCache.clearAccount(deletedId)`, and pop the back stack (`popUpTo(0)`).
+- **S-08 coordination boundary:**
+  - `DeleteAccountView` deletion is authoritative: S-08 must discard pending sync operations when the backend rejects with 401/404 for a deleted user rather than recreating records.
+  - `AuthRepository.deleteAccount()` returns the deleted `userId` and `AccountViewModel.deletedUserId` / `OfflineCacheStore.clearAccount(accountId)` expose the boundary where S-08 must purge any pending offline mutations for that `accountId`. No sync queue was built in S-07.
+- **Files created:**
+  - `backend/apps/accounts/tests/test_account_deletion.py` (7 tests)
+  - `android/app/src/test/java/com/clothingfinder/app/AccountDeletionTest.kt` (7 tests)
+- **Files modified:**
+  - `backend/apps/accounts/views.py`, `backend/apps/accounts/urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/auth/api/AuthApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/auth/AuthRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/local/OfflineCacheStore.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/auth/AuthViewModels.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/auth/AuthScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/OfflineAccessTest.kt`, `android/app/src/test/java/com/clothingfinder/app/AuthViewModelTest.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification commands executed:**
+  - `python backend/manage.py check` → `System check identified no issues (0 silenced).`
+  - `python backend/manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python backend/manage.py test apps.accounts.tests.test_account_deletion --noinput -v 2` → `Ran 7 tests in 208.335s — OK`
+  - `python backend/manage.py test apps --noinput -v 2` → `Ran 107 tests in 155.548s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 1m 15s`
+- **Scope confirmation:** S-08 (favourite synchronization / offline mutation queues / conflict resolution) remains untouched (`Not Started`).

@@ -274,3 +274,16 @@ Human review: Pending
   - Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 5m 52s`.
   - Updated `S-06` status in `plan.md` from `Not Started` → `Under Review`. S-07 and S-08 remain `Not Started`.
 - Human review: Pending
+
+
+## Version 2.2 (S-07 Account Deletion — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-07 (`Under Review`)
+- Changes:
+  - Implemented `DeleteAccountView` (`DELETE /api/v1/auth/account/delete/`) with atomic refresh-token blacklisting and cascade deletion of user-owned records (`Favourite`, `EmailActionToken`, `GoogleIdentity`).
+  - Implemented Android account deletion flow (`AuthApi.deleteAccount`, `AuthRepository.deleteAccount`, `OfflineCacheStore.clearAccount`, `AccountViewModel` confirmation & `deletedUserId`, `AccountScreen` confirmation UI, `AppNavigation` cache/session wipe and back-stack clear).
+  - Added 7 backend tests (`test_account_deletion.py`) and 7 Android unit tests (`AccountDeletionTest.kt`).
+  - Backend regression: `107/107` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 1m 15s`.
+  - Updated `S-07` status in `plan.md` from `Not Started` → `Under Review`. S-08 remains `Not Started`.
+- Human review: Pending

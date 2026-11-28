@@ -96,6 +96,11 @@ private class InMemoryCacheStore : OfflineCacheStore {
         if (failReads) return emptyList()
         return favouritesByAccount[accountId] ?: emptyList()
     }
+
+    override fun clearAccount(accountId: String) {
+        listingsByAccount.remove(accountId)
+        favouritesByAccount.remove(accountId)
+    }
 }
 
 private class MutableSessionStore(var current: AuthSession? = null) : AuthSessionStore {

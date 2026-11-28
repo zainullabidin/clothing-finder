@@ -103,10 +103,25 @@ fun AppNavigation() {
         }
         composable("account") {
             val model: AccountViewModel = viewModel(factory = AuthViewModelFactory { AccountViewModel(AppContainer.auth) })
-            AccountScreen(model, { navController.popBackStack() }) {
-                AppContainer.favourites.clearSessionCache()
-                navController.navigate("listings") { popUpTo(0) { inclusive = true } }
-            }
+            AccountScreen(
+                model,
+                onBack = { navController.popBackStack() },
+                onLoggedOut = {
+                    AppContainer.favourites.clearSessionCache()
+                    navController.navigate("listings") { popUpTo(0) { inclusive = true } }
+                },
+                onAccountDeleted = {
+                    // Clear all account-associated in-memory and local cache state so
+                    // the deleted account's data cannot be accessed after deletion.
+                    // S-08 note: when S-08 is implemented it must observe that the
+                    // session has been cleared here and discard any pending sync
+                    // operations for this account rather than replaying them.
+                    AppContainer.favourites.clearSessionCache()
+                    val deletedId = model.deletedUserId.value
+                    if (deletedId != null) AppContainer.offlineCache.clearAccount(deletedId)
+                    navController.navigate("listings") { popUpTo(0) { inclusive = true } }
+                },
+            )
         }
     }
 }

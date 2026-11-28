@@ -15,6 +15,18 @@ interface OfflineCacheStore {
     fun getListing(accountId: String, listingId: String): ListingDto?
     fun saveFavourites(accountId: String, favourites: List<FavouriteDto>)
     fun getFavourites(accountId: String): List<FavouriteDto>
+    /**
+     * Permanently removes all cached listings and favourites for [accountId].
+     *
+     * Called by S-07 (account deletion) after the backend confirms deletion so
+     * that no cached data for the deleted account survives on the device.
+     * Account isolation is preserved: other accounts' rows are unaffected.
+     *
+     * S-08 coordination note: S-08 must call this method (or observe its effect)
+     * before replaying any pending synchronisation operation for the same
+     * account to prevent recreating deleted-account records.
+     */
+    fun clearAccount(accountId: String)
 }
 
 class SqliteOfflineCacheStore(
@@ -198,6 +210,20 @@ class SqliteOfflineCacheStore(
             }
             results
         }.getOrDefault(emptyList())
+
+    override fun clearAccount(accountId: String) {
+        runCatching {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.delete(TABLE_LISTINGS, "account_id = ?", arrayOf(accountId))
+                db.delete(TABLE_FAVOURITES, "account_id = ?", arrayOf(accountId))
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
 
     private fun upsertListingRow(
         db: SQLiteDatabase,
