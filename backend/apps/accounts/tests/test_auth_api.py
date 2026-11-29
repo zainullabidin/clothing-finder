@@ -133,6 +133,48 @@ class AuthenticationApiTests(APITestCase):
         refresh = self.client.post(reverse("accounts-token-refresh"), {"refresh": login.data["refresh"]})
         self.assertEqual(refresh.status_code, 401)
 
+    def test_full_password_reset_then_login_with_new_password_and_pasted_token_whitespace(self):
+        user = self.create_user()
+        initial_login = self.client.post(
+            reverse("accounts-login"),
+            {"email": user.email, "password": self.password},
+        )
+        self.assertEqual(initial_login.status_code, 200)
+
+        recovery = self.client.post(reverse("accounts-password-recovery"), {"email": user.email})
+        self.assertEqual(recovery.status_code, 202)
+        reset_mail_body = mail.outbox[-1].body
+        raw_token = reset_mail_body.split(": ", 1)[1].strip()
+
+        new_password = "Updated-Strong-Password-99!"
+        # Simulate token pasted from email with leading/trailing whitespace
+        reset = self.client.post(
+            reverse("accounts-password-reset"),
+            {"token": f"  {raw_token}\n", "new_password": new_password},
+        )
+        self.assertEqual(reset.status_code, 200)
+
+        new_login = self.client.post(
+            reverse("accounts-login"),
+            {"email": user.email, "password": new_password},
+        )
+        self.assertEqual(new_login.status_code, 200)
+        self.assertIn("access", new_login.data)
+
+        old_login = self.client.post(
+            reverse("accounts-login"),
+            {"email": user.email, "password": self.password},
+        )
+        self.assertEqual(old_login.status_code, 400)
+        self.assertIn("Invalid email or password.", str(old_login.data))
+
+        subsequent_reset = self.client.post(
+            reverse("accounts-password-reset"),
+            {"token": raw_token, "new_password": "Another-Strong-Password-77!"},
+        )
+        self.assertEqual(subsequent_reset.status_code, 400)
+        self.assertEqual(subsequent_reset.data["detail"], "Invalid or expired token.")
+
     def test_logout_blacklists_submitted_refresh_token(self):
         user = self.create_user()
         login = self.client.post(reverse("accounts-login"), {"email": user.email, "password": self.password})

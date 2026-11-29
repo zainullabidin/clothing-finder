@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -140,12 +142,18 @@ fun RecoveryScreen(viewModel: AuthActionsViewModel, onBack: () -> Unit, onReset:
 @Composable
 fun ResetScreen(viewModel: AuthActionsViewModel, onBack: () -> Unit) {
     var token by remember { mutableStateOf("") }; var password by remember { mutableStateOf("") }; val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state) {
+        if (state is AuthFormState.Success) {
+            token = ""
+            password = ""
+        }
+    }
     AuthLayout("Reset password", onBack) {
-        OutlinedTextField(token, { token = it }, label = { Text("Reset token") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(token, { token = it }, label = { Text("Reset token") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         PasswordField(password, "New password") { password = it }
         FashionPrimaryButton(
             text = "Reset password",
-            onClick = { viewModel.reset(token, password) },
+            onClick = { viewModel.reset(token.trim(), password) },
             enabled = state !is AuthFormState.Loading,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -258,11 +266,26 @@ private fun AuthLayout(title: String, onBack: () -> Unit, content: @Composable (
 
 @Composable
 private fun EmailField(value: String, change: (String) -> Unit) =
-    OutlinedTextField(value, change, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(
+        value,
+        change,
+        label = { Text("Email") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
 
 @Composable
 private fun PasswordField(value: String, label: String, change: (String) -> Unit) =
-    OutlinedTextField(value, change, label = { Text(label) }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+    OutlinedTextField(
+        value,
+        change,
+        label = { Text(label) },
+        visualTransformation = PasswordVisualTransformation(),
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
 
 @Composable
 private fun StateMessage(state: AuthFormState) {

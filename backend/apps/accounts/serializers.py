@@ -47,7 +47,7 @@ class EmailSerializer(serializers.Serializer):
 
 
 class TokenSerializer(serializers.Serializer):
-    token = serializers.CharField(trim_whitespace=False)
+    token = serializers.CharField(trim_whitespace=True)
 
 
 class ResetSerializer(TokenSerializer):

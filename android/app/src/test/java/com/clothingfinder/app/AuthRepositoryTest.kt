@@ -50,6 +50,41 @@ class AuthRepositoryTest {
         assertNull(store.session)
         assertEquals("Bearer access", server.takeRequest().getHeader("Authorization"))
     }
+
+    @Test fun loginSurfacesSafeUserFacingMessageOnHttp400() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"non_field_errors":["Invalid email or password."]}""")
+        )
+        val failure = runCatching { repository.login(" user@example.com ", "NewPass123!") }.exceptionOrNull()
+        assertEquals("Invalid email or password.", failure?.message)
+        val recorded = server.takeRequest().body.readUtf8()
+        assertEquals("""{"email":"user@example.com","password":"NewPass123!"}""", recorded)
+    }
+
+    @Test fun resetPasswordSurfacesDetailAndFieldErrorsAndTrimsToken() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"detail":"Invalid or expired token."}""")
+        )
+        val tokenFailure = runCatching { repository.resetPassword("  reset-token-123 \n", "NewPass123!") }.exceptionOrNull()
+        assertEquals("Invalid or expired token.", tokenFailure?.message)
+        val recorded = server.takeRequest().body.readUtf8()
+        assertEquals("""{"token":"reset-token-123","new_password":"NewPass123!"}""", recorded)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"new_password":["This password is too short. It must contain at least 8 characters."]}""")
+        )
+        val passwordFailure = runCatching { repository.resetPassword("reset-token-123", "short") }.exceptionOrNull()
+        assertEquals("This password is too short. It must contain at least 8 characters.", passwordFailure?.message)
+    }
 }
 
 private class MemorySessionStore : AuthSessionStore {

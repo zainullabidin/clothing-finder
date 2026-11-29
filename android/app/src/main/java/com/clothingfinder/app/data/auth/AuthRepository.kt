@@ -8,6 +8,8 @@ import com.clothingfinder.app.data.auth.api.RefreshRequest
 import com.clothingfinder.app.data.auth.api.ResetPasswordRequest
 import com.clothingfinder.app.data.auth.api.TokenRequest
 import com.clothingfinder.app.data.auth.api.UserDto
+import com.google.gson.JsonParser
+import retrofit2.HttpException
 
 interface AuthDataSource {
     fun isSignedIn(): Boolean
@@ -40,36 +42,45 @@ class AuthRepository(
 ) : AuthDataSource {
     override fun isSignedIn(): Boolean = sessions.load() != null
     override suspend fun login(email: String, password: String): UserDto =
-        save(api.login(EmailPasswordRequest(email, password)))
+        safeAuthCall { save(api.login(EmailPasswordRequest(email.trim(), password))) }
 
     override suspend fun register(email: String, password: String) {
-        api.register(EmailPasswordRequest(email, password))
+        safeAuthCall { api.register(EmailPasswordRequest(email.trim(), password)) }
     }
 
-    override suspend fun verifyEmail(token: String) { api.verifyEmail(TokenRequest(token)) }
-    override suspend fun resendVerification(email: String) { api.resendVerification(EmailRequest(email)) }
-    override suspend fun requestPasswordReset(email: String) { api.passwordRecovery(EmailRequest(email)) }
+    override suspend fun verifyEmail(token: String) {
+        safeAuthCall { api.verifyEmail(TokenRequest(token.trim())) }
+    }
+    override suspend fun resendVerification(email: String) {
+        safeAuthCall { api.resendVerification(EmailRequest(email.trim())) }
+    }
+    override suspend fun requestPasswordReset(email: String) {
+        safeAuthCall { api.passwordRecovery(EmailRequest(email.trim())) }
+    }
     override suspend fun resetPassword(token: String, password: String) {
-        api.passwordReset(ResetPasswordRequest(token, password))
+        safeAuthCall { api.passwordReset(ResetPasswordRequest(token.trim(), password)) }
         sessions.clear()
     }
 
-    override suspend fun googleSignIn(idToken: String): UserDto = save(api.googleSignIn(GoogleTokenRequest(idToken)))
+    override suspend fun googleSignIn(idToken: String): UserDto =
+        safeAuthCall { save(api.googleSignIn(GoogleTokenRequest(idToken))) }
 
     override suspend fun linkGoogle(idToken: String): UserDto {
         val session = requireSession()
-        return api.linkGoogle("Bearer ${session.accessToken}", GoogleTokenRequest(idToken))
+        return safeAuthCall { api.linkGoogle("Bearer ${session.accessToken}", GoogleTokenRequest(idToken)) }
     }
 
     override suspend fun profile(): UserDto {
         val session = requireSession()
-        return api.profile("Bearer ${session.accessToken}")
+        return safeAuthCall { api.profile("Bearer ${session.accessToken}") }
     }
 
     override suspend fun logout() {
         val session = sessions.load()
         try {
-            if (session != null) api.logout("Bearer ${session.accessToken}", RefreshRequest(session.refreshToken))
+            if (session != null) {
+                safeAuthCall { api.logout("Bearer ${session.accessToken}", RefreshRequest(session.refreshToken)) }
+            }
         } finally {
             sessions.clear()
         }
@@ -77,7 +88,7 @@ class AuthRepository(
 
     override suspend fun deleteAccount(): String {
         val session = requireSession()
-        api.deleteAccount("Bearer ${session.accessToken}")
+        safeAuthCall { api.deleteAccount("Bearer ${session.accessToken}") }
         sessions.clear()
         return session.userId
     }
@@ -88,4 +99,64 @@ class AuthRepository(
     }
 
     private fun requireSession(): AuthSession = sessions.load() ?: error("Authentication is required.")
+
+    private suspend fun <T> safeAuthCall(block: suspend () -> T): T {
+        return try {
+            block()
+        } catch (error: HttpException) {
+            val detail = extractErrorDetail(error)
+            val fallback = when (error.code()) {
+                400 -> "Please check your input and try again."
+                401 -> "Authentication failed. Please sign in again."
+                403 -> "Email verification is required."
+                409 -> "This account conflicts with an existing sign-in method."
+                else -> "Request failed (HTTP ${error.code()})."
+            }
+            throw IllegalStateException(detail ?: fallback, error)
+        }
+    }
+
+    private fun extractErrorDetail(error: HttpException): String? {
+        val raw = runCatching { error.response()?.errorBody()?.string() }.getOrNull() ?: return null
+        return runCatching {
+            val element = JsonParser.parseString(raw)
+            if (!element.isJsonObject) return@runCatching null
+            val obj = element.asJsonObject
+            val preferredKeys = listOf(
+                "detail",
+                "non_field_errors",
+                "new_password",
+                "password",
+                "email",
+                "token",
+                "id_token",
+                "refresh",
+            )
+            for (key in preferredKeys) {
+                if (!obj.has(key)) continue
+                val value = obj.get(key)
+                when {
+                    value.isJsonPrimitive && value.asString.isNotBlank() -> return@runCatching value.asString
+                    value.isJsonArray -> {
+                        val first = value.asJsonArray.firstOrNull()
+                        if (first != null && first.isJsonPrimitive && first.asString.isNotBlank()) {
+                            return@runCatching first.asString
+                        }
+                    }
+                }
+            }
+            for ((_, value) in obj.entrySet()) {
+                when {
+                    value.isJsonPrimitive && value.asString.isNotBlank() -> return@runCatching value.asString
+                    value.isJsonArray -> {
+                        val first = value.asJsonArray.firstOrNull()
+                        if (first != null && first.isJsonPrimitive && first.asString.isNotBlank()) {
+                            return@runCatching first.asString
+                        }
+                    }
+                }
+            }
+            null
+        }.getOrNull()
+    }
 }
