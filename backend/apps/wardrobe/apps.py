@@ -1,0 +1,8 @@
+from django.apps import AppConfig
+
+
+class WardrobeConfig(AppConfig):
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "apps.wardrobe"
+    label = "wardrobe"
+    verbose_name = "User Wardrobe"

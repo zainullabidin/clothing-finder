@@ -208,3 +208,46 @@ class DeleteAccountView(APIView):
         # intentionally left; they carry no personal data beyond the digest.
         user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SizeProfileView(APIView):
+    """Authenticated user-owned personal size profile (FR-18 / S-14)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .models import SizeProfile
+        from .serializers import SizeProfileSerializer
+
+        profile = SizeProfile.objects.filter(user=request.user).first()
+        if profile is None:
+            return Response(
+                {
+                    "tops_size": None,
+                    "bottoms_size": None,
+                    "one_piece_size": None,
+                    "updated_at": None,
+                },
+                status=status.HTTP_200_OK,
+            )
+        return Response(SizeProfileSerializer(profile).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        from .models import SizeProfile
+        from .serializers import SizeProfileSerializer
+
+        profile, _ = SizeProfile.objects.get_or_create(user=request.user)
+        serializer = SizeProfileSerializer(profile, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def put(self, request):
+        from .models import SizeProfile
+        from .serializers import SizeProfileSerializer
+
+        profile, _ = SizeProfile.objects.get_or_create(user=request.user)
+        serializer = SizeProfileSerializer(profile, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)

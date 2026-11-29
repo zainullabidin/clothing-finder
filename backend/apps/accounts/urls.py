@@ -4,7 +4,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
     DeleteAccountView, GoogleLinkView, GoogleSignInView, LoginView, LogoutView,
     MeView, PasswordRecoveryView, PasswordResetView, RegisterView,
-    ResendVerificationView, VerifyEmailView,
+    ResendVerificationView, SizeProfileView, VerifyEmailView,
 )
 
 urlpatterns = [
@@ -20,4 +20,5 @@ urlpatterns = [
     path("auth/google/link/", GoogleLinkView.as_view(), name="accounts-google-link"),
     path("auth/me/", MeView.as_view(), name="accounts-me"),
     path("auth/account/delete/", DeleteAccountView.as_view(), name="accounts-delete"),
+    path("auth/size-profile/", SizeProfileView.as_view(), name="accounts-size-profile"),
 ]

@@ -23,4 +23,6 @@ urlpatterns = [
     path('api/v1/', include('apps.catalog.urls')),
     path('api/v1/', include('apps.discovery.urls')),
     path('api/v1/', include('apps.wardrobe.urls')),
+    path('api/v1/', include('apps.outfit.urls')),
+    path('api/v1/', include('apps.currency.urls')),
 ]
