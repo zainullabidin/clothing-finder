@@ -96,7 +96,7 @@ The product will not:
 | External currency service | Intended support for price conversion | Provider and exchange-rate policy remain open |
 | TAs acting as clients at the Deliverable 2 demo | Requested three additional features for Deliverable 3 | Requirement text supplied by the team on 7 November 2026; approval of the revised PRD has not been independently evidenced |
 
-**Client-evidence gate:** AI-assisted style clarification (FR-02) and the refined optional complete-suggestion workflow (FR-07) are provisional pending identifiable client approval. Manual item-by-item outfit creation (FR-05) is supported by Deliverable 1 and remains primary. Their conditional acceptance criteria document intended behavior, not verified external approval.
+**Scope removal note (29 Nov 2026):** FR-02 (AI-assisted style clarification) and FR-07 (optional complete outfit suggestions) have been removed by project owner authorization due to insufficient identifiable client evidence. FR-03.6 is inactive without FR-07. Manual item-by-item outfit creation (FR-05) and manual search (FR-01) remain primary.
 
 ## 3. Agreed ubiquitous language
 
@@ -135,21 +135,9 @@ The system shall let users search for clothing using a selected or written style
 - AC-01.5: A new search attempted without internet is not represented as a successful fresh search.
 **Verification note:** Performance is assessed under NFR-01, not as a separate functional acceptance criterion. Historical AC-01.6 is retired from the active AC list after Grok review (G-11).
 
-### FR-02 — Clarify an ambiguous style request
+### FR-02 — Clarify an ambiguous style request *(Removed)*
 
-**Provisional, pending client evidence (OQ-02).** If AI-assisted clarification is approved, when a style request is ambiguous, the system shall present possible interpretations and let the user choose, clarify, or continue with the closest interpretation.
-
-**Status:** Team-specified conditional behavior only; the ACs below are provisional, not a client-validated implementation baseline.
-
-**Acceptance criteria**
-- AC-02.1: When a style request has multiple plausible interpretations, the system presents possible interpretations.
-- AC-02.2: The user can select an interpretation.
-- AC-02.3: The user can rewrite or clarify the original request.
-- AC-02.4: The user can choose whether to continue with a closest interpretation.
-- AC-02.5: The system does not treat its interpretation as the user's final decision.
-**Review note:** Client approval for AI-assisted clarification is unverified (OQ-02); this is not an acceptance criterion.
-
-**Phase 01-A scope note:** AI-assisted summarization is approved as part of S-01. Its exact inputs, outputs, provider, privacy handling and user-control acceptance criteria remain a supporting-design gate; this approval does not remove FR-02's client-evidence condition or authorize fabricated interpretations.
+**Status: Removed (29 Nov 2026).** Removed by project owner authorization due to insufficient identifiable client evidence. Retained as a numbered placeholder only; no implementation is required or active.
 
 ### FR-03 — Handle the absence of an exact match
 
@@ -161,7 +149,7 @@ When no exact clothing match is available, the system shall preserve the user's 
 - AC-03.3: The system does not silently remove or relax selected style, occasion, or budget criteria.
 - AC-03.4: If no alternatives exist, the system says no suitable results are available rather than fabricating results.
 - AC-03.5: When the system identifies conflicting preferences, it names the conflict, retains the entered choices and offers the user a way to change the conflicting preference(s); it does not silently change any of them. If the user does not respond, no preference priority or change is assumed.
-- AC-03.6: Outfit alternatives without an exact style match are not labelled as exact matches.
+- AC-03.6: *(Inactive — applies only when FR-07 complete outfit suggestions are enabled; FR-07 removed 29 Nov 2026.)* Outfit alternatives without an exact style match are not labelled as exact matches.
 
 ### FR-04 — Display eligible clothing listings and available details
 
@@ -204,22 +192,9 @@ The system shall let users add, remove, or replace individual items in an outfit
 - AC-06.6: If no suitable alternative exists, the system says so and leaves the outfit unchanged unless the user explicitly removes the item.
 - AC-06.7: Suggestions never override the user's final choice.
 
-### FR-07 — Optionally suggest complete outfits
+### FR-07 — Optionally suggest complete outfits *(Removed)*
 
-**Provisional optional feature, pending refined-workflow client evidence (OQ-01).** The system shall optionally suggest a complete outfit based on the user's style and any occasion or budget inputs provided; style is required. For the suggestion to be presented as *complete*, it must contain a top and bottom, or one one-piece clothing item. This composition restriction does not apply to user-created manual combinations.
-
-**Status:** Team-approved proposal; the acceptance criteria below are conditional until identifiable client evidence for this refined workflow is supplied.
-
-**Acceptance criteria**
-- AC-07.1: If the user requests a complete outfit suggestion without providing style, the system asks for style.
-- AC-07.2: If style is provided but occasion and/or budget are omitted, suggestions may proceed using the supplied inputs.
-- AC-07.3: The system does not claim an omitted occasion or budget was considered.
-- AC-07.4: The user can choose manual outfit creation instead.
-- AC-07.5: A suggested outfit can be customized through FR-06.
-- AC-07.6: If no exact suggestion exists, FR-03 behavior applies.
-- AC-07.7: A suggested outfit is not treated as the user's final decision.
-- AC-07.8: A suggestion presented as a *complete outfit* contains a top and bottom, or a one-piece clothing item. Manually constructed outfits are not subject to this composition minimum.
-**Open implementation:** How items are categorized, maximum/duplicate counts, and how incomplete suggestion candidates are handled are not yet specified.
+**Status: Removed (29 Nov 2026).** Removed by project owner authorization due to insufficient identifiable client evidence. Retained as a numbered placeholder only; manual outfit creation (FR-05) and customization (FR-06) remain primary.
 
 ### FR-08 — Provide optional colour and skin-tone guidance
 
@@ -665,10 +640,10 @@ The original EC-01–EC-40 identifiers and scenarios are preserved from the Deli
 | ID | Situation | Expected behavior | Related FR/flow | Status |
 |---|---|---|---|---|
 | EC-01 | No exact clothing match | Preserve the user's selected criteria, explain that no exact match exists, and show clearly labelled closest alternatives. Do not imply all criteria are satisfied. | FR-01, FR-03; MF-01 | Decided |
-| EC-02 | No complete outfit matches the requested style | If the suggestion path returns no exact match, explain this and show closest alternatives without claiming they fully match. | FR-03, FR-07; MF-01, MF-06 | Decided |
-| EC-03 | User's style description is ambiguous | Present possible interpretations and let the user choose or clarify. | FR-02; MF-02 | Behavior team-confirmed; AI/client evidence pending |
-| EC-04 | None of the suggested interpretations fits | Allow the user to rewrite/clarify or continue with the closest interpretation. Preserve user choice. | FR-02; MF-02 | Behavior team-confirmed; AI/client evidence pending |
-| EC-05 | User wants to create an outfit but has not selected any clothing items yet | Keep manual outfit creation as the primary path and let the user select individual clothing items; complete-outfit suggestions remain optional, and the user retains control. Do not force the user to start from a suggested outfit. | FR-05–FR-07; MF-05, MF-06 | Current team decision recorded; client evidence for the combined workflow remains pending |
+| EC-02 | ~~No complete outfit matches the requested style~~ | *(Removed with FR-07, 29 Nov 2026.)* | FR-07 (Removed) | Removed |
+| EC-03 | ~~User's style description is ambiguous~~ | *(Removed with FR-02, 29 Nov 2026.)* | FR-02 (Removed) | Removed |
+| EC-04 | ~~None of the suggested interpretations fits~~ | *(Removed with FR-02, 29 Nov 2026.)* | FR-02 (Removed) | Removed |
+| EC-05 | User wants to create an outfit but has not selected any clothing items yet | Keep manual outfit creation as the primary path and let the user select individual clothing items. | FR-05, FR-06; MF-05 | Decided |
 | EC-06 | Listing has no image | Exclude the listing. | FR-04, FR-12; MF-03 | Decided |
 | EC-07 | Listing has image but some non-image details are missing | Display available information and indicate missing details, provided the listing meets eligibility requirements. Do not invent missing values. | FR-04; MF-03 | Decided |
 | EC-08 | Online purchase link is missing but a known store location exists | Listing may remain eligible; present the store-location route. | FR-04, FR-12; MF-03, MF-04 | Decided |
@@ -717,8 +692,8 @@ Open questions must remain visible until the team records a decision or evidence
 
 | ID | Status | Unresolved question or required follow-up |
 |---|---|---|
-| OQ-01 | Team-level conflict resolved; client evidence pending | Identify client evidence for the refined workflow combining primary manual outfit creation with optional complete-outfit suggestions and item replacement. |
-| OQ-02 | Client evidence pending | Identify evidence for client approval of AI-assisted style clarification. Keep the feature provisional until then. |
+| OQ-01 | Closed — FR-07 removed | FR-07 removed by project owner authorization (29 Nov 2026) due to insufficient client evidence. |
+| OQ-02 | Closed — FR-02 removed | FR-02 removed by project owner authorization (29 Nov 2026) due to insufficient client evidence. |
 | OQ-03 | Partly answered | PostgreSQL is the approved server database. Serper.dev is the approved discovery provider using `gl=pk` with optional city targeting, and Python processes discovered retailer URLs. Use is limited to the free allowance with no paid credits or automatic upgrades; credentials remain server-side. SAPPHIRE, Outfitters and Khaadi are the approved validation candidates, but separate human approval is required before live extraction. Permission, access and field/freshness capabilities remain open per source. |
 | OQ-04 | Open | How will current stock be assessed and the approved “NA” / “Out of Stock” labels be applied? |
 | OQ-05 | Open | Select free currency API, exchange-rate time/date, rounding and any fallback rules. Existing missing-price/conversion-failure outcomes remain fixed. |
@@ -809,12 +784,12 @@ Current source traceability includes the Deliverable 1 baseline, decision-log re
 | FR | Main flows | Relevant edge cases |
 |---|---|---|
 | FR-01 | MF-01 | EC-01, EC-03, EC-16, EC-28, EC-34 |
-| FR-02 | MF-02 | EC-03, EC-04, EC-32 |
-| FR-03 | MF-01, MF-02 | EC-01, EC-02, EC-28, EC-32 |
+| FR-02 *(Removed)* | ~~MF-02~~ | ~~EC-03, EC-04, EC-32~~ |
+| FR-03 | MF-01 | EC-01, EC-28 |
 | FR-04 | MF-03, MF-10 | EC-06–EC-14, EC-33 |
 | FR-05 | MF-05 | EC-05, EC-28, EC-30, EC-31 |
-| FR-06 | MF-05, MF-06 | EC-05, EC-28, EC-30–EC-32 |
-| FR-07 | MF-06 | EC-02, EC-05, EC-28–EC-32 |
+| FR-06 | MF-05 | EC-05, EC-28, EC-30, EC-31 |
+| FR-07 *(Removed)* | ~~MF-06~~ | ~~EC-02, EC-05, EC-28–EC-32~~ |
 | FR-08 | MF-06 | EC-29, EC-36 |
 | FR-09 | MF-07 | EC-12, EC-17, EC-20, EC-23 |
 | FR-10 | MF-08, MF-09 | EC-16–EC-19, EC-35, EC-38 |

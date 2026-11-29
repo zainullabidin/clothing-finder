@@ -302,3 +302,162 @@ Human review: Pending
   - Backend regression: `108/108` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL`.
   - Updated `S-08` status in `plan.md` from `Not Started` → `Under Review`.
 - Human review: Pending (physical-device / instrumented acceptance testing pending)
+
+
+## Version 2.4 (S-09 Current Outfit Creation & Customization — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-09 (`Under Review`)
+- Changes:
+  - Created Django `apps.outfit` (`Outfit`, `OutfitItem`, initial migration `0001_initial.py`, serializers reusing `ListingSerializer`, and authenticated user-owned views for list/create/retrieve/delete/add/remove/replace).
+  - Registered `apps.outfit` in `backend/config/settings.py` and `/api/v1/outfit/` routes in `backend/config/urls.py`.
+  - Implemented Android outfit data layer (`OutfitDtos`, `OutfitApi`, `OutfitRepository`), `SqliteOfflineCacheStore` `DB_VERSION = 3` (`cached_outfits` + `clearAccount`), `AppContainer.outfit`, `OutfitListViewModel` / `OutfitDetailViewModel`, `OutfitListScreen` / `OutfitDetailScreen`, `"Add to Outfit"` integration on `ListingDetailViewModel` / `ListingDetailScreen`, and `AppNavigation` routes + session clearing.
+  - Added 23 backend tests (`test_outfit_api.py`) and 6 Android unit tests (`OutfitRepositoryTest.kt`, `OutfitViewModelTest.kt`).
+  - Backend regression: `131/131` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 2m 52s`.
+  - Updated `S-09` status in `plan.md` from `Not Started` → `Under Review`. S-10 through S-16 remain `Not Started`.
+- Human review: Pending
+
+
+## Version 2.5 (S-10 Currency & Outfit Budget — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-10 (`Under Review`)
+- Changes:
+  - Created Django `apps.currency` with isolated `FrankfurterV2Client`, `evaluate_outfit_budget` (`Decimal` `ROUND_HALF_UP`, dated rate preservation, mixed-currency support, truthful incomplete-total & budget-status handling), and authenticated owner-scoped `GET /api/v1/outfit/<outfit_pk>/budget/`.
+  - Implemented Android `CurrencyDtos`, `CurrencyApi`, `CurrencyBudgetRepository`, `AppContainer.currency`, `BudgetEvaluationState` in `OutfitDetailViewModel`, and `OutfitBudgetCard` / `OutfitBudgetSummary` in `OutfitDetailScreen`.
+  - Added 15 backend tests (`test_currency_budget.py`) and 4 Android unit tests (`CurrencyBudgetTest.kt`).
+  - Full backend regression (`apps`): `149/149` passed; Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 2m 59s`.
+  - Updated `S-10` status in `plan.md` from `Not Started` → `Under Review`. S-11 through S-16 remain `Not Started`.
+- Human review: Pending
+
+
+## Version 2.6 (S-10 Currency & Outfit Budget — Independent QA Audit — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-10 (`Under Review`, unchanged)
+- Changes:
+  - **Independent QA audit** of S-10 implementation; inspected all AC-14.1–AC-14.9 against backend `services.py`/`views.py` and Android `CurrencyBudgetRepository.kt`/`OutfitViewModels.kt`/`CurrencyBudgetTest.kt`.
+  - **Fixed 3 Android defects (+ 1 induced test defect):**
+    1. `CurrencyBudgetRepository.kt` — HTTP 401 not mapped to `AuthenticationRequiredException`; fix: `catch (http: HttpException) { if (http.code() == 401) throw AuthenticationRequiredException(...) }`.
+    2. `OutfitViewModels.kt` — stale budget result not cancelled on outfit mutation; fix: `private var budgetJob: Job?` + `budgetJob?.cancel()` on `addItem/removeItem/replaceItem`.
+    3. `OutfitViewModels.evaluateBudget()` — no local input validation; fix: `toBigDecimalOrNull()` check rejects non-decimal/negative budget strings before API call.
+    4. `CurrencyBudgetTest.kt` — test used non-numeric string `"incomplete"` as mock discriminator, broken by fix #3; fix: replaced with `callCount` counter; also replaced deprecated `ResponseBody.create(null, "{}")` with `"{}".toResponseBody(null)`.
+  - **Added 3 regression tests** to `CurrencyBudgetTest.kt` (total Android currency tests: 7):
+    - `invalidBudgetRejectedLocallyWithoutCallingApi`
+    - `http401FromCurrencyApiMapsToAuthenticationRequired`
+    - `evaluateBudgetTransitionsThroughLoadedCompleteAndIncompleteStates` (fixed)
+  - **OQ-05 items reconciled:** cross-request caching correctly absent (ADR-005); latest rate, rounding, fallback, and freshness SLA remain formally open but implementation is truthful.
+  - **Full verification after fixes:**
+    - Backend (`python manage.py test apps`): `Ran 149 tests in 415.767s — OK`
+    - Android unit tests (`testDebugUnitTest --offline`): `BUILD SUCCESSFUL in 42s` — 55/55 passed
+    - Android `assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 24s` — no lint errors
+  - S-10 status remains `Under Review`; human acceptance, live Frankfurter network verification, and physical-device UI verification remain pending.
+- Human review: Pending
+
+
+## Version 2.7 (S-11 Complete Outfit Suggestions — Blocked — 2026-11-28)
+
+- Updated by: Antigravity (human-authorized 2026-11-28)
+- Affected slices: S-11 (`Blocked`, was `Not Started`)
+- Changes:
+  - **S-11 recorded as `Blocked`** per AGENTS.md §5–6 and PRD FR-07 conditional-feature gate.
+  - FR-07 is explicitly conditional on identifiable client evidence (OQ-01 unresolved). AGENTS.md prohibits activating conditional features without evidence. PRD FR-07 §Open implementation also leaves item categorization, duplicate handling, and incomplete candidate handling unspecified.
+  - **No code changes:** no backend endpoint, schema change, Android UI, or test files introduced for S-11.
+  - **Partial AC coverage via S-09** (without activating FR-07): AC-03.6, AC-07.4, AC-07.5, AC-07.7 are satisfied by the existing manual outfit creation implementation.
+  - **Remaining ACs blocked:** AC-07.1, AC-07.2, AC-07.3, AC-07.6, AC-07.8 require the active suggestion pathway and cannot be satisfied until FR-07 is unblocked.
+  - Updated `plan.md` S-11 row to `Blocked` and expanded S-11 notes with blocker details.
+  - S-12 through S-16 remain `Not Started` and are untouched.
+- Unblocking conditions:
+  1. Human supplies identifiable client evidence for FR-07 (OQ-01 resolution).
+  2. Item-categorization mechanism approved (top/bottom/one-piece detection on `Listing`).
+  3. Duplicate handling and maximum suggestion item counts decided.
+- Human review: N/A — documentation-only entry; no implementation to review.
+
+
+## Version 2.8 (S-12 Colour & Skin-Tone Guidance — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-12 (`Under Review`); S-11 remains `Blocked`; S-13–S-16 remain `Not Started`
+- Changes:
+  - Implemented FR-08 optional colour and skin-tone advisory guidance in Django `apps.discovery` (`guidance.py`, `ColourGuidanceRequestSerializer`, `ColourGuidanceView` at `GET /api/v1/guidance/colour/`, and `colour_options` / `skin_tone_options` in `SearchOptionsView`).
+  - Integrated Android DTOs, `SearchApi`, `SearchRepository`, `SearchViewModel` (`GuidanceUiState` + `selectColourGuidance` / `selectSkinToneGuidance` / `clearGuidance` / `refreshGuidance`), and `OptionalGuidanceSection` in `SearchScreen.kt`.
+  - Added 9 backend tests (`test_colour_guidance.py`) and 3 Android unit tests (`ColourGuidanceTest.kt`).
+  - Backend full regression (`apps`): `158/158` passed (`292.263s`); Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 3m 52s`.
+  - Updated `plan.md` S-12 status from `Not Started` → `Under Review`.
+- Human review: Pending
+
+
+## Version 2.9 (S-13 Clothing Comparison — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-13 (`Under Review`); S-11 remains `Blocked`; S-14–S-16 remain `Not Started`
+- Changes:
+  - Implemented FR-17 guest-accessible temporary comparison (max 3 items) in Django `apps.catalog` (`services/comparison.py`, `ComparisonRequestSerializer`, `ListingComparisonView` at `POST /api/v1/listings/compare/`).
+  - Implemented Android comparison data layer (`ComparisonDtos`, `ComparisonApi`, `ComparisonRepository`), `AppContainer.comparison`, `ComparisonViewModel`, `ComparisonScreen`, and integration in `ListingDetailViewModel`, `ListingScreens`, and `AppNavigation`.
+  - Added 4 backend tests (`test_comparison.py`) and 3 Android unit tests (`ComparisonTest.kt`).
+  - Backend full regression (`apps`): `162/162` passed (`346.256s`); Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 3m 19s`.
+  - Updated `plan.md` S-13 status from `Not Started` → `Under Review`.
+- Human review: Pending
+
+
+## Version 2.10 (S-14 Personal Size Profile — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-14 (`Under Review`); S-11 remains `Blocked`; S-15–S-16 remain `Not Started`
+- Changes:
+  - Added `SizeProfile` model + migration `0003_sizeprofile.py` (with `CASCADE` deletion for S-07), `SizeProfileSerializer`, and authenticated `SizeProfileView` (`/api/v1/auth/size-profile/`) in `apps.accounts`.
+  - Exposed `available_sizes` / `available_sizes_display` on `ListingDetailSerializer` in `apps.catalog`.
+  - Implemented Android `SizeProfileDtos`, `SizeProfileApi`, `SizeProfileRepository`, `AppContainer.sizeProfile`, `SizeProfileViewModel`, `SizeProfileScreen`, `AccountScreen` link, `ListingDetailScreen` preference + retailer size display, and logout/deletion cache cleanup in `AppNavigation`.
+  - Added 5 backend tests (`test_size_profile.py`) and 4 Android unit tests (`SizeProfileTest.kt`).
+  - Backend full regression (`apps`): `167/167` passed (`304.921s`); Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 2m 55s`.
+  - Updated `plan.md` S-14 status from `Not Started` → `Under Review`.
+- Human review: Pending
+
+
+## Version 2.11 (S-15 Shopping Checklist — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-15 (`Under Review`); S-11 remains `Blocked`; S-16 remains `Not Started`
+- Changes:
+  - Implemented device-local offline shopping checklist in Android (`ChecklistEntity`, `ChecklistSqliteStore`, `ChecklistDataSource`, `ChecklistRoomRepository`, `AppContainer.checklist`, `ChecklistViewModel`, `ChecklistScreen`).
+  - Added `"Shopping Checklist"` navigation from `OutfitDetailScreen` (`checklist/{outfitId}` in `AppNavigation.kt`) and checklist reconciliation on outfit load/add/remove/replace in `OutfitDetailViewModel`.
+  - Added 12 Android unit tests in `ChecklistTest.kt`.
+  - Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 46s` (`76/76` unit tests passed); Django `manage.py check`: `0` issues.
+  - Documented OQ-24 (logout/deletion lifecycle for local checklist) as open and unimplemented.
+  - Updated `plan.md` S-15 status from `Not Started` → `Under Review`.
+- Human review: Pending
+
+
+## Version 2.12 (S-16 Inaccurate Listing Reports — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-16 (`Under Review`); S-11 remains `Blocked`
+- Changes:
+  - Added `ListingReport` model + migration `0002_listingreport.py`, `ListingReportAdmin`, `ListingReportCreateSerializer`, and authenticated `ListingReportView` (`POST /api/v1/listings/<uuid:listing_id>/report/`) in `apps.catalog`.
+  - Implemented Android `ReportDtos`, `ReportApi`, `ListingReportRepository`, `AppContainer.reports`, `ReportViewModel`, `ReportListingDialog`, and `ListingDetailScreen` + `AppNavigation` integration.
+  - Added 6 backend tests (`test_reports.py`) and 10 Android unit tests (`ReportTest.kt`).
+  - Backend full regression (`apps`): `173/173` passed (`216.644s`); Android `testDebugUnitTest assembleDebug lintDebug --offline`: `BUILD SUCCESSFUL in 2m 18s` (`86/86` unit tests passed).
+  - Updated `plan.md` S-16 status from `Not Started` → `Under Review`.
+- Human review: Pending
+
+
+## Version 2.13 (Master Project Execution — Design System, UI/UX Polish & Full Verification — 2026-11-28)
+
+- Updated by: Antigravity
+- Affected slices: S-01–S-10, S-12–S-16 (`Under Review`, recommended for human acceptance); S-11 remains `Blocked`
+- Changes:
+  - Established Apple-inspired minimalist fashion design system in `Theme.kt` and reusable components in `Components.kt` (`FashionScaffold`, `FashionCard`, `FashionPrimaryButton`, `FashionSecondaryButton`, `FashionNoticeBanner`, `FashionLoadingState`, `FashionMessageState`).
+  - Refined all Android screens (`ListingScreens`, `AuthScreens`, `FavouritesScreen`, `OutfitScreens`, `SearchScreen`, `ComparisonScreen`, `SizeProfileScreen`, `ChecklistScreen`) for safe system-bar insets, 48dp touch targets, consistent loading/empty/error states, and uncluttered responsive navigation.
+  - Verified full backend (`173/173` passed in `221.861s`, `check` and `makemigrations --check --dry-run` clean) and Android (`BUILD SUCCESSFUL in 1m 52s`, `86/86` unit tests across 26 suites, debug APK + lint clean).
+- Human review: Pending
+
+
+## Version 2.14 (Scope Reduction — FR-02, FR-07 & S-11 Removal — 2026-11-29)
+
+- Updated by: Antigravity
+- Affected slices: S-01 (`FR-01, FR-03`, `Under Review`); S-11 (`Removed` — FR-07 removed due to insufficient identifiable client evidence)
+- Changes:
+  - Removed FR-02, FR-07, and S-11 from active scope across `plan.md` (Version 2.0), `docs/requirements/PRD.md`, and `docs/architecture/architecture.md`.
+  - Created `README.md` documenting backend/Android setup, environment variables, and test commands.
+  - Verified backend (`173/173` tests OK, system check & migration check clean) and Android (`BUILD SUCCESSFUL`, unit tests, debug APK, and lint clean).
+- Human review: Pending

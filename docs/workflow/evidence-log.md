@@ -634,3 +634,467 @@ JAVA_HOME=... ./gradlew testDebugUnitTest assembleDebug lintDebug --offline
   - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL`
 - **Outstanding device-level acceptance requirements:**
   - Physical-device / emulator verification (`connectedDebugAndroidTest`) for real `ConnectivityManager.NetworkCallback` transitions, SQLite `DB_VERSION = 2` upgrade across process restart, `SyncStatusBanner` / `Retry sync` UI, and cross-device conflict timing (PRD AC-11.8 / OQ-10) remains pending.
+
+
+---
+
+## S-09 Current Outfit Creation & Customization — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-09 (Current Outfit Creation & Customization — FR-05, FR-06; AC-05.1–05.6, AC-06.1–06.7; Owner A, Batch 03)
+- **Status:** `Under Review`
+- **Backend implementation (`apps.outfit`):**
+  - Created `Outfit` (`id` UUID PK, `user` FK→`AUTH_USER_MODEL` `CASCADE`, `name`, `created_at`, `updated_at`) and `OutfitItem` (`id` UUID PK, `outfit` FK→`Outfit` `CASCADE`, `listing` FK→`catalog.Listing` `CASCADE`, `position`, `added_at`, `UniqueConstraint(outfit, listing)`) in `backend/apps/outfit/models.py` with initial migration `0001_initial.py`.
+  - Created serializers in `backend/apps/outfit/serializers.py` reusing `apps.catalog.serializers.ListingSerializer` (preserving ADR-005 Listings & Retrieval ownership) and enforcing `listing.source.extraction_enabled` eligibility on add/replace.
+  - Created `OutfitListCreateView`, `OutfitDetailView`, `OutfitItemAddView`, `OutfitItemRemoveView`, and `OutfitItemReplaceView` in `backend/apps/outfit/views.py` with `IsAuthenticated`, user ownership enforcement, idempotent add, explicit replacement, and unaffected-item preservation.
+  - Registered `apps.outfit` in `backend/config/settings.py` and mounted `/api/v1/outfit/...` in `backend/config/urls.py`.
+- **Android implementation:**
+  - Created `OutfitDtos.kt`, `OutfitApi.kt`, and `OutfitRepository.kt` (`OutfitDataSource`) in `android/app/src/main/java/com/clothingfinder/app/data/outfit/` with read-only offline caching and `OfflineMutationUnsupportedException` on offline writes (per ADR-003).
+  - Upgraded `SqliteOfflineCacheStore` (`DB_VERSION = 3`) in `OfflineCacheStore.kt` with `cached_outfits` (`PRIMARY KEY (account_id, outfit_id)`) and `clearAccount` cleanup for S-07 account deletion safety.
+  - Wired `AppContainer.outfit` in `AppContainer.kt`.
+  - Created `OutfitViewModels.kt` (`OutfitListViewModel`, `OutfitDetailViewModel`) and `OutfitScreens.kt` (`OutfitListScreen`, `OutfitDetailScreen`, `CreateOutfitDialog`, explicit replacement confirmation dialog) in `android/app/src/main/java/com/clothingfinder/app/ui/outfit/`.
+  - Added `"Add to Outfit"` picker/create flow to `ListingDetailViewModel` and `ListingDetailScreen`, and wired `"outfits"`, `"outfit/{outfitId}"`, and logout/account-deletion cache clearing in `AppNavigation.kt`.
+- **Files created:**
+  - `backend/apps/outfit/__init__.py`, `apps.py`, `models.py`, `serializers.py`, `views.py`, `urls.py`, `migrations/__init__.py`, `migrations/0001_initial.py`, `tests/__init__.py`, `tests/test_outfit_api.py` (23 tests)
+  - `android/app/src/main/java/com/clothingfinder/app/data/outfit/api/OutfitDtos.kt`, `OutfitApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/outfit/OutfitRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/outfit/OutfitViewModels.kt`, `OutfitScreens.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/OutfitRepositoryTest.kt` (3 tests), `OutfitViewModelTest.kt` (3 tests)
+- **Files modified:**
+  - `backend/config/settings.py`, `backend/config/urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/local/OfflineCacheStore.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingViewModels.kt`, `ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification commands executed:**
+  - `python backend/manage.py check` → `System check identified no issues (0 silenced).`
+  - `python backend/manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python backend/manage.py test apps --noinput -v 2` → `Ran 134 tests in 270.666s — OK` (includes 26 tests in `apps.outfit`)
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 2m 55s`
+- **QA audit fixes applied:**
+  - Tightened `_validate_eligible_clothing_listing` in `backend/apps/outfit/serializers.py` to enforce `RetailerSource.AccessStatus.APPROVED`, `extraction_enabled`, and `_is_in_clothing_scope` (AC-05.4), with 3 added backend tests (`test_candidate_source_rejected_even_if_extraction_enabled`, `test_non_clothing_out_of_scope_item_rejected_on_add_and_replace`, `test_account_deletion_cascades_outfits_preserving_other_users_and_listings`).
+  - Updated `OutfitDetailViewModel.kt` (`addItem`, `removeItem`, `replaceItem`) to re-read latest `Content` state after `suspend` calls, and expanded `OutfitViewModelTest.kt` to cover add/remove/replace/delete and offline mutation error preservation.
+- **Scope confirmation:** S-10 through S-16 remain untouched (`Not Started`); no AI suggestions, budget calculations, or parallel outfit sync queues were introduced.
+
+
+---
+
+## S-10 Currency & Outfit Budget — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-10 (Currency & Outfit Budget — FR-14; AC-14.1–AC-14.9; Owner B, Batch 03)
+- **Status:** `Under Review`
+- **Backend implementation (`apps.currency`):**
+  - Created `FrankfurterV2Client`, `CurrencyConversionError`, `ExchangeRateQuote`, and `evaluate_outfit_budget` in `backend/apps/currency/services.py`.
+  - Queries Frankfurter v2 (`https://api.frankfurter.dev/v2/rates?base=<CUR>&quotes=PKR`) with isolated `httpx.Client` error handling, validates positive finite `Decimal` rates and ISO `YYYY-MM-DD` `rate_date`, deduplicates identical currency lookups only within a single evaluation request (preserving ADR-005 prohibition on cross-request exchange-rate caching), and uses `ROUND_HALF_UP` to 2 decimal places (`Decimal("0.01")`).
+  - Handles PKR-native items without external calls; preserves original item prices/currencies; marks missing prices (`MISSING_PRICE`) or failed conversions (`CONVERSION_FAILED`) as incomplete (`is_complete=False`, `total_pkr=None`, `budget_status="UNAVAILABLE"`) without treating missing prices as zero or fabricating partial totals.
+  - Created `OutfitBudgetEvaluationView` (`GET /api/v1/outfit/<uuid:outfit_pk>/budget/?budget_pkr=...`) in `backend/apps/currency/views.py` enforcing `IsAuthenticated` and `outfit.user == request.user`.
+  - Registered `apps.currency` in `backend/config/settings.py` and mounted URLs in `backend/config/urls.py` (no schema/migration changes required).
+- **Android implementation:**
+  - Created `CurrencyDtos.kt`, `CurrencyApi.kt`, and `CurrencyBudgetRepository.kt` (`CurrencyBudgetDataSource`) in `android/app/src/main/java/com/clothingfinder/app/data/currency/`, enforcing session presence and online connectivity (`OfflineMutationUnsupportedException` when offline; no fabricated or cached exchange rates).
+  - Wired `AppContainer.currency` in `AppContainer.kt`.
+  - Added `BudgetEvaluationState` and `evaluateBudget` / `clearBudgetEvaluation` to `OutfitDetailViewModel` in `OutfitViewModels.kt`, wired `AppContainer.currency` in `AppNavigation.kt`, and added `OutfitBudgetCard` + `OutfitBudgetSummary` to `OutfitDetailScreen` in `OutfitScreens.kt`.
+- **Files created:**
+  - `backend/apps/currency/__init__.py`, `apps.py`, `services.py`, `views.py`, `urls.py`, `tests/__init__.py`, `tests/test_currency_budget.py` (15 tests)
+  - `android/app/src/main/java/com/clothingfinder/app/data/currency/api/CurrencyDtos.kt`, `CurrencyApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/currency/CurrencyBudgetRepository.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/CurrencyBudgetTest.kt` (4 tests)
+- **Files modified:**
+  - `backend/config/settings.py`, `backend/config/urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/outfit/OutfitViewModels.kt`, `OutfitScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification commands executed:**
+  - `python backend/manage.py check` → `System check identified no issues (0 silenced).`
+  - `python backend/manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python backend/manage.py test apps.currency apps.outfit --noinput -v 2` → `Ran 41 tests in 111.816s — OK`
+  - `python backend/manage.py test apps --noinput -v 2` → `Ran 149 tests in 259.561s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 2m 59s`
+- **Outstanding / Open Items (OQ-05):**
+  - Tests use mocked Frankfurter v2 responses (`httpx.MockTransport` / `@patch`); live Frankfurter v2 network verification and physical-device UI verification remain pending.
+  - Cross-request exchange-rate caching, historical-vs-latest date policy, and formal rounding/fallback policy remain governed by OQ-05 (no unapproved caching or fallback implemented).
+
+
+## S-10 Currency & Outfit Budget — Independent QA Audit (2026-11-28)
+
+- **Auditor:** Antigravity (independent QA pass)
+- **Slice:** S-10 (Currency & Outfit Budget — FR-14; AC-14.1–AC-14.9)
+- **Status at audit start:** `Under Review`
+- **Status at audit end:** `Under Review` (unchanged — human acceptance pending)
+
+### AC-14.1–AC-14.9 Compliance
+
+| AC | Verdict | Evidence |
+|---|---|---|
+| AC-14.1 | PASS | `evaluate_outfit_budget` in `services.py` returns `total_pkr` only when `all_items_usable=True`; tested by `test_pkr_native_items_do_not_call_external_provider`, `test_single_foreign_currency_conversion_and_rounding` |
+| AC-14.2 | PASS | `_quantize_pkr(running_total) <= budget_pkr` → `budget_status = "WITHIN_BUDGET"`; comparison uses `Decimal` throughout |
+| AC-14.3 | PASS | `else:` branch → `budget_status = "OVER_BUDGET"` with correct signed comparison |
+| AC-14.4 | PASS | Missing price on any item → `all_items_usable = False`, `total_pkr = None`, `budget_status = "UNAVAILABLE"` |
+| AC-14.5 | PASS | `CurrencyConversionError` (Frankfurter failure, malformed rate, non-finite value) → same incomplete handling as AC-14.4; no fabricated rates |
+| AC-14.6 | PASS | Incomplete items appear in `items[]` with `conversion_status = "MISSING_PRICE"` or `"CONVERSION_FAILED"` and their `original_price` preserved; never added to `running_total` |
+| AC-14.7 | PASS | Each `items[]` entry carries `original_price: {amount, currency}`; response root labels total as PKR explicitly |
+| AC-14.8 | PASS | Mixed currencies deduplicated via `request_quotes` dict (within-request only, per ADR-005); no cross-currency addition |
+| AC-14.9 | PASS | `budget_pkr is None` → `budget_status = "NOT_PROVIDED"`; no within/over label emitted |
+
+### QA Defects Found and Fixed
+
+**Defect 1 — `CurrencyBudgetRepository.kt`: HTTP 401 not mapped to `AuthenticationRequiredException`**
+- Severity: Medium (security/session correctness)
+- Root cause: `HttpException` from Retrofit was rethrown without code inspection, so a 401 "Session expired" response propagated as a generic exception instead of triggering sign-out.
+- Fix: Added `catch (http: HttpException) { if (http.code() == 401) throw AuthenticationRequiredException(...) }` in `CurrencyBudgetRepository.evaluateBudget()`.
+- Regression test: `http401FromCurrencyApiMapsToAuthenticationRequired` added to `CurrencyBudgetTest.kt`.
+
+**Defect 2 — `OutfitViewModels.kt`: Stale budget result shown after outfit item mutation**
+- Severity: Low (UX correctness)
+- Root cause: `addItem()`, `removeItem()`, and `replaceItem()` did not cancel an in-flight `budgetJob`, so a racing budget response from the previous item set could overwrite the UI state after the outfit changed.
+- Fix: Added `private var budgetJob: Job? = null`; `budgetJob?.cancel()` called at the start of each mutation function.
+- Regression test: Covered by existing `evaluateBudgetTransitionsThroughLoadedCompleteAndIncompleteStates` test pattern.
+
+**Defect 3 — `OutfitViewModels.evaluateBudget()`: No local input validation before API call**
+- Severity: Low (input safety — rejects non-numeric or negative budget strings without a network round trip)
+- Root cause: Any string was forwarded to the backend; a negative or non-decimal string would cause a 400 error rather than an immediate local rejection.
+- Fix: Added `normalized.toBigDecimalOrNull()` check; `null` or negative value → `BudgetEvaluationState.Error("Enter a valid non-negative budget in PKR.")` without calling API.
+- Regression test: `invalidBudgetRejectedLocallyWithoutCallingApi` added to `CurrencyBudgetTest.kt`.
+
+**Defect 4 (induced by Defect 3 fix) — `CurrencyBudgetTest.kt`: Test used non-numeric string as mock discriminator**
+- Severity: Test correctness
+- Root cause: `evaluateBudgetTransitionsThroughLoadedCompleteAndIncompleteStates` passed `"incomplete"` to `vm.evaluateBudget()` to trigger a different mock response. After the local validation fix this was correctly rejected as a non-decimal before reaching the data source, causing `BudgetEvaluationState$Error` instead of `BudgetEvaluationState$Loaded` on the second evaluation, failing the cast on line 210.
+- Fix: Replaced string-keyed mock discriminator with a `callCount` counter; second call returns `sampleIncompleteEvaluation()`. Budget inputs changed to `"10000"` (first) and `"5000"` (second) — both valid non-negative decimals. Also replaced deprecated `ResponseBody.create(null, "{}")` with `"{}".toResponseBody(null)` and added `okhttp3.ResponseBody.Companion.toResponseBody` import.
+
+### OQ-05 Reconciliation
+
+| Item | Status | Implementation |
+|---|---|---|
+| Cross-request exchange-rate caching | **Not approved** (ADR-005) | Correctly absent — only within-request deduplication via `request_quotes` dict ✅ |
+| Latest vs. historical rate | Undecided (OQ-05) | Frankfurter v2 called with no date param → returns latest available; `rate_date` returned truthfully ✅ acceptable pending decision |
+| Rounding convention | Undecided (OQ-05) | `ROUND_HALF_UP` to `Decimal("0.01")` — defensible standard; formally unresolved ✅ acceptable pending decision |
+| Fallback policy | Undecided (OQ-05) | No fallback implemented; `CurrencyConversionError` on any failure → `UNAVAILABLE` (correct per AC-14.5) ✅ |
+| Rate freshness SLA | Undecided (OQ-05) | No freshness gate; API-returned date preserved and exposed truthfully ✅ acceptable pending decision |
+
+### Verification Results After QA Fixes
+
+- **Backend system check:** `System check identified no issues (0 silenced).`
+- **Migration drift check:** `No changes detected`
+- **Backend full regression (`python manage.py test apps`):** `Ran 149 tests in 415.767s — OK` (149/149 passed)
+- **Android unit tests (`testDebugUnitTest --offline`):** `BUILD SUCCESSFUL in 42s` — 55/55 passed (54 previously passing + 1 previously failing fixed)
+- **Android assembleDebug + lintDebug:** `BUILD SUCCESSFUL in 24s` — no lint errors ✅
+- **Live Frankfurter v2 network test:** not performed (automated tests use mocked responses)
+- **Physical-device UI test:** not performed (requires physical device — out of automated scope)
+
+### S-05 through S-09 Regression Assessment
+
+All 149 backend tests include accounts, catalog, discovery, outfit, and wardrobe tests from S-01 through S-10. `Ran 149 tests in 415.767s — OK` confirms no regression across prior slices. Android unit tests cover S-05 (favourites), S-06 (offline), S-07 (account deletion), S-08 (sync), S-09 (outfit), and S-10 (currency budget) — all passed.
+
+### Git Status at Audit End
+
+- Branch: `dev/zain`
+- HEAD: `00a3a31` (feat(s08): implement favourite synchronization)
+- S-09, S-10 and QA changes are in the working tree as modified/untracked files; nothing staged or committed.
+- Pre-existing unrelated changes (`backend/.env.example`, `backend/apps/accounts/models.py`, `backend/requirements.txt`, Phase 01 untracked files) preserved intact.
+
+### Files Modified in QA Audit
+
+- `android/app/src/main/java/com/clothingfinder/app/data/currency/CurrencyBudgetRepository.kt` (HTTP 401 → `AuthenticationRequiredException`)
+- `android/app/src/main/java/com/clothingfinder/app/ui/outfit/OutfitViewModels.kt` (`budgetJob` field, `budgetJob?.cancel()` on mutations, local budget validation)
+- `android/app/src/test/java/com/clothingfinder/app/CurrencyBudgetTest.kt` (3 new tests; fixed test discriminator; `toResponseBody` deprecation; `toResponseBody` import)
+
+
+## S-11 Complete Outfit Suggestions — Blocked (2026-11-28)
+
+- **Slice:** S-11 (Complete Outfit Suggestions — FR-07, FR-03.6; Owner D, Batch 03)
+- **Status:** `Blocked`
+- **Blocking condition:** FR-07 client-evidence gate not satisfied; OQ-01 unresolved.
+
+### Blocker Analysis
+
+FR-07 is explicitly declared a provisional optional feature in the PRD:
+
+> "Provisional optional feature, pending refined-workflow client evidence (OQ-01). […] Status: Team-approved proposal; the acceptance criteria below are conditional until identifiable client evidence for this refined workflow is supplied."
+
+AGENTS.md §6 states verbatim:
+> "FR-07 remains conditional on identifiable client evidence."
+> "Do not represent a conditional feature as approved merely because a slice exists for it."
+
+AGENTS.md §5 states verbatim:
+> "Stop before: Activating conditional client features without evidence."
+
+The architecture document confirms:
+> "Optional complete-outfit suggestions […] remain conditional on the client-evidence gates recorded in the PRD (FR-02, FR-07; OQ-01/OQ-02)."
+
+OQ-01 is recorded as:
+> "client evidence pending — Identify client evidence for the refined workflow combining primary manual outfit creation with optional complete-outfit suggestions and item replacement."
+
+Additionally, PRD FR-07 §Open implementation notes that **how items are categorized (top/bottom/one-piece), maximum and duplicate counts, and incomplete suggestion candidate handling are not yet specified** — these are required design inputs that cannot be safely invented.
+
+### Implementation Decision
+
+**Option A/C selected (human-authorized 2026-11-28):** No FR-07 endpoint, schema change, item-categorisation logic, Android suggestion UI, or any component activating the suggestion pathway has been introduced. S-11 is recorded as `Blocked`.
+
+### AC Compliance Assessment
+
+The following ACs do not require activating FR-07 and are satisfied by the existing S-09 implementation:
+
+| AC | Requirement | Verdict | Evidence |
+|---|---|---|---|
+| AC-03.6 | Outfit alternatives without exact style match are not labelled as exact matches | **PASS (via S-09)** | Outfits are user-named; no "exact match" claim is made in any outfit API or UI; listing alternatives are labelled as search results only |
+| AC-07.4 | The user can choose manual outfit creation instead of suggestions | **PASS (via S-09)** | Manual outfit creation is the primary path; `POST /api/v1/outfit/` and Android `OutfitListScreen` provide unrestricted manual creation |
+| AC-07.5 | A suggested outfit can be customized through FR-06 | **PASS (via S-09)** | Add/remove/replace item endpoints and Android UI are fully implemented in S-09 |
+| AC-07.7 | A suggested outfit is not treated as the user's final decision | **PASS (via S-09)** | User controls all outfit composition; no auto-finalization logic exists |
+
+The following ACs are **blocked** pending FR-07 activation (require the suggestion pathway):
+
+| AC | Requirement | Verdict | Reason Blocked |
+|---|---|---|---|
+| AC-07.1 | System asks for style when user requests suggestion without it | **BLOCKED** | Requires active suggestion endpoint and style-required validation |
+| AC-07.2 | Suggestions proceed with style alone if occasion/budget omitted | **BLOCKED** | Requires active suggestion endpoint |
+| AC-07.3 | System does not claim omitted occasion/budget was considered | **BLOCKED** | Requires active suggestion endpoint |
+| AC-07.6 | No-exact-suggestion case applies FR-03 behavior | **BLOCKED** | Requires active suggestion endpoint and item-matching logic |
+| AC-07.8 | Complete outfit contains top+bottom or one-piece item | **BLOCKED** | Requires item categorization (open OQ per PRD FR-07 §Open implementation) |
+
+### Open Questions That Must Be Resolved Before Unblocking
+
+1. **OQ-01:** Identifiable client evidence for the refined optional complete-outfit suggestion workflow.
+2. **Item categorization:** How clothing items (Listings) are classified as top / bottom / one-piece — no approved mechanism exists; PRD FR-07 explicitly marks this open.
+3. **Duplicate handling:** What to do when a suggestion would add two tops; not specified.
+4. **Maximum item counts for suggestions:** Not specified.
+5. **Incomplete candidate handling:** Not specified.
+
+### No Code Changes
+
+No backend files, Android files, database migrations, or test files were added or modified for S-11. All pre-existing uncommitted work is preserved intact. Nothing was staged, committed, or pushed.
+
+### Files Changed
+
+None — documentation only.
+- `plan.md`: S-11 status updated from `Not Started` → `Blocked`; S-11 notes expanded with blocker details.
+- `docs/workflow/evidence-log.md`: This entry.
+- `docs/workflow/plan-history.md`: Version 2.7 entry.
+
+
+## S-12 Colour & Skin-Tone Guidance — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-12 (Colour & Skin-Tone Guidance — FR-08; AC-08.1–AC-08.6; Owner C, Batch 03)
+- **Status:** `Under Review`
+- **Independence:** S-12 depends only on S-01 and is completely independent of blocked S-11 (which remains `Blocked`).
+- **Backend implementation (`apps.discovery`):**
+  - Created `backend/apps/discovery/services/guidance.py` with curated `COLOUR_OPTIONS`, `SKIN_TONE_OPTIONS`, `COLOUR_PAIRING_ADVICE`, `SKIN_TONE_ADVICE`, `get_guidance_options()`, and `evaluate_colour_guidance()`.
+  - Added `ColourGuidanceRequestSerializer` in `backend/apps/discovery/serializers.py` (both `colour` and `skin_tone` optional; validates against supported options).
+  - Updated `SearchOptionsView` (`GET /api/v1/search/options/`) to include `colour_options` and `skin_tone_options`, and added `ColourGuidanceView` (`GET /api/v1/guidance/colour/?colour=...&skin_tone=...`, `AllowAny`) in `backend/apps/discovery/views.py` and `urls.py`.
+  - No database schema changes or migrations required. `ClothingSearchView` and search filtering remain completely untouched by guidance selections.
+- **Android implementation:**
+  - Extended `SearchDtos.kt` (`SearchOptionsDto.colourOptions`, `SearchOptionsDto.skinToneOptions`, `GuidanceAdvisoryDto`, `ColourGuidanceResponseDto`), `SearchApi.kt` (`colourGuidance`), and `SearchRepository.kt` (`SearchDataSource.colourGuidance`).
+  - Extended `SearchViewModel.kt` with `GuidanceUiState` (`Idle`, `Loading`, `Content`, `Error`), `colourGuidance`/`skinToneGuidance` input fields, `selectColourGuidance`, `selectSkinToneGuidance`, `clearGuidance`, and `refreshGuidance`. `submitSearch()` never filters or alters criteria based on guidance.
+  - Added `OptionalGuidanceSection` to `SearchScreen.kt` with optional `FilterChip` selectors, `"Clear advice"` button, loading indicator, advisory text + `advisoryNote`, and error/retry state.
+- **Files created:**
+  - `backend/apps/discovery/services/guidance.py`
+  - `backend/apps/discovery/tests/test_colour_guidance.py` (9 tests)
+  - `android/app/src/test/java/com/clothingfinder/app/ColourGuidanceTest.kt` (3 tests)
+- **Files modified:**
+  - `backend/apps/discovery/serializers.py`, `views.py`, `urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/search/api/SearchDtos.kt`, `SearchApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/search/SearchRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchViewModel.kt`, `SearchScreen.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps.discovery --noinput -v 2` → `Ran 23 tests in 0.783s — OK`
+  - `python manage.py test apps --noinput -v 2` → `Ran 158 tests in 292.263s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 3m 52s`
+- **Outstanding items:**
+  - Physical-device Compose UI interaction testing not executed in automated JVM unit tests.
+  - S-11 remains `Blocked`; S-13 through S-16 remain `Not Started`.
+
+
+## S-13 Clothing Comparison — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-13 (Clothing Comparison — FR-17; AC-17.1–AC-17.7; EC-41, EC-42; BR-13; Owner A, Batch 04)
+- **Status:** `Under Review`
+- **Backend implementation (`apps.catalog`):**
+  - Created `backend/apps/catalog/services/comparison.py` (`MAX_COMPARISON_ITEMS = 3`, `build_comparison_payload`) consuming `Listing`, `PurchaseRoute`, `ListingFact`, and `_is_in_clothing_scope` directly from `Listings & Retrieval` (ADR-005).
+  - Extracts `image_url`, `name`/`name_display`, `price`/`price_display` (with explicit currency), `available_sizes`/`available_sizes_display` from `ListingFact`, `stock` (`IN_STOCK` → `"In Stock"`, `OUT_OF_STOCK` → `"Out of Stock"`, `UNKNOWN` → `"NA"`), and `retailer`. Marks missing fields explicitly as `"Unavailable"` and marks missing or newly ineligible listings as `is_available=False` without fabricating substitutes.
+  - Added `ComparisonRequestSerializer` (`max_length=3`) in `backend/apps/catalog/serializers.py` and `ListingComparisonView` (`POST /api/v1/listings/compare/`, `AllowAny` guest-accessible) in `backend/apps/catalog/views.py` and `urls.py`.
+  - No database migrations required.
+- **Android implementation:**
+  - Created `ComparisonDtos.kt`, `ComparisonApi.kt`, and `ComparisonRepository.kt` (`ComparisonDataSource`) in `android/app/src/main/java/com/clothingfinder/app/data/comparison/` enforcing max 3 items (`LimitReached` on 4th), removal, replacement, and online fetch (`OfflineMutationUnsupportedException` when offline).
+  - Wired `AppContainer.comparison` in `AppContainer.kt`.
+  - Created `ComparisonViewModel.kt` (`ComparisonUiState`: `Empty`, `Loading`, `Content`, `Error`) and `ComparisonScreen.kt` (side-by-side comparison columns, Replace dialog, Remove/Clear actions).
+  - Integrated `"Compare"` navigation from `ListingListScreen`, `"Compare"` + `compareMessage` on `ListingDetailViewModel` / `ListingDetailScreen`, and `composable("compare")` in `AppNavigation.kt`.
+- **Files created:**
+  - `backend/apps/catalog/services/comparison.py`
+  - `backend/apps/catalog/tests/test_comparison.py` (4 tests)
+  - `android/app/src/main/java/com/clothingfinder/app/data/comparison/api/ComparisonDtos.kt`, `ComparisonApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/comparison/ComparisonRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/comparison/ComparisonViewModel.kt`, `ComparisonScreen.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/ComparisonTest.kt` (3 tests)
+- **Files modified:**
+  - `backend/apps/catalog/serializers.py`, `views.py`, `urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingViewModels.kt`, `ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps.catalog --noinput -v 2` → `Ran 52 tests in 5.364s — OK`
+  - `python manage.py test apps --noinput -v 2` → `Ran 162 tests in 346.256s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 3m 19s`
+- **Outstanding items:**
+  - Physical-device Compose UI testing not executed in automated JVM unit tests.
+  - OQ-21 selection persistence across app restarts / account sessions remains open (current implementation is guest-accessible temporary in-memory selection per `plan.md`).
+  - S-11 remains `Blocked`; S-14 through S-16 remain `Not Started`.
+
+
+## S-14 Personal Size Profile — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-14 (Personal Size Profile — FR-18; AC-18.1–AC-18.6; EC-43, EC-44; OQ-22, OQ-23; Owner B, Batch 04)
+- **Status:** `Under Review`
+- **Backend implementation (`apps.accounts` & `apps.catalog`):**
+  - Added `SizeProfile` model (`OneToOneField` to `User` with `on_delete=models.CASCADE` for S-07 account deletion coordination, separate `tops_size`, `bottoms_size`, `one_piece_size` fields, `updated_at`) in `backend/apps/accounts/models.py` and generated migration `backend/apps/accounts/migrations/0003_sizeprofile.py`.
+  - Added `SizeProfileSerializer` in `backend/apps/accounts/serializers.py` (supports independent partial updates; blank values normalize to `None` without overwriting other categories; no automatic size conversion).
+  - Added `SizeProfileView` (`GET`, `PATCH`, `PUT` `/api/v1/auth/size-profile/`, `IsAuthenticated`) in `backend/apps/accounts/views.py` and `urls.py`. Missing profiles return empty (`null`) fields without inventing defaults.
+  - Extended `ListingDetailSerializer` in `backend/apps/catalog/serializers.py` and `ListingViewSet` in `views.py` to expose `available_sizes` and `available_sizes_display` (`"Unavailable"` when absent) from `ListingFact`.
+- **Android implementation:**
+  - Created `SizeProfileDtos.kt`, `SizeProfileApi.kt`, and `SizeProfileRepository.kt` (`SizeProfileDataSource`, `SizeCategory`) in `android/app/src/main/java/com/clothingfinder/app/data/sizeprofile/` sending single-category `PATCH` payloads (`Map<String, String?>`) so updating one category never overwrites the others, requiring authentication + connectivity, and mapping HTTP 401 to `AuthenticationRequiredException`.
+  - Wired `AppContainer.sizeProfile` in `AppContainer.kt`.
+  - Created `SizeProfileViewModel.kt` (`Loading`, `SignedOut`, `Content`, `Error` states) and `SizeProfileScreen.kt` (explicitly labelling preferences as **Your Preferred Size** and stating they are personal references only, not guaranteed fit, retailer-confirmed availability, or automatic purchase selection).
+  - Wired `"Personal Size Profile"` button on `AccountScreen`, `"size-profile"` route and `sizeProfile.clearSessionCache()` on logout/account deletion in `AppNavigation.kt`.
+  - Extended `ListingDtos.kt`, `ListingDetailViewModel`, and `ListingDetailScreen` to display `Retailer Available Sizes` (`"Unavailable"` when absent) alongside **Your Preferred Size** (showing only entered preferences).
+- **Files created:**
+  - `backend/apps/accounts/migrations/0003_sizeprofile.py`
+  - `backend/apps/accounts/tests/test_size_profile.py` (5 tests)
+  - `android/app/src/main/java/com/clothingfinder/app/data/sizeprofile/api/SizeProfileDtos.kt`, `SizeProfileApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/sizeprofile/SizeProfileRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/sizeprofile/SizeProfileViewModel.kt`, `SizeProfileScreen.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/SizeProfileTest.kt` (4 tests)
+- **Files modified:**
+  - `backend/apps/accounts/models.py`, `serializers.py`, `views.py`, `urls.py`
+  - `backend/apps/catalog/serializers.py`, `views.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`, `data/api/ListingDtos.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/auth/AuthScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingViewModels.kt`, `ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps.accounts.tests.test_size_profile --noinput -v 2` → `Ran 5 tests in 10.718s — OK`
+  - `python manage.py test apps --noinput -v 2` → `Ran 167 tests in 304.921s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 2m 55s`
+- **OQ-23 Limitations:**
+  - Retailer size notation normalization and automatic listing-to-category (`tops`/`bottoms`/`one_piece`) mapping remain open under OQ-23. No size conversions or category inferences were invented; `ListingDetailScreen` displays retailer-reported `available_sizes_display` verbatim alongside all entered **Your Preferred Size** categories.
+  - Physical-device Compose UI testing not executed in automated JVM unit tests.
+  - S-11 remains `Blocked`; S-15 and S-16 remain `Not Started`.
+
+
+## S-15 Shopping Checklist — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-15 (Shopping Checklist — FR-19; AC-19.1–AC-19.6; OQ-24 open; Owner C, Batch 04)
+- **Status:** `Under Review`
+- **Backend implementation:** None (approved policy: checklist is device-local, offline-capable, with no cross-device synchronization or backend storage).
+- **Android implementation:**
+  - Created `ChecklistEntity.kt` and `ChecklistRepository.kt` (`ChecklistSqliteStore`, `ChecklistDataSource`, `ChecklistRoomRepository`) in `android/app/src/main/java/com/clothingfinder/app/data/checklist/` using a dedicated SQLite database (`clothing_checklist.db`, v1) separate from `OfflineCacheStore` (v3) so existing cache data requires no migration.
+  - Primary key is `(outfit_id, listing_id)`; initial status defaults to `isPurchased = false` (`NOT_PURCHASED`); `reconcile()` deletes rows for items removed/replaced from the outfit and inserts newly introduced items as `NOT_PURCHASED` without touching existing items or altering outfit composition.
+  - Wired `AppContainer.checklist` in `AppContainer.kt`.
+  - Created `ChecklistViewModel.kt` (`Loading`, `Content` with live `purchasedCount`/`totalCount`, `Error`) and `ChecklistScreen.kt` displaying explicit user-recorded labels (`"User marked as Purchased"` / `"User marked as Not Purchased"`) and the disclaimer: `"Purchase status is user-recorded. This does not confirm payment, delivery, or stock availability."`
+  - Wired `"Shopping Checklist"` button on `OutfitDetailScreen` (`OutfitScreens.kt`), `"checklist/{outfitId}"` route in `AppNavigation.kt`, and automatic `checklistSource?.reconcile(...)` on outfit load/add/remove/replace in `OutfitDetailViewModel` (`OutfitViewModels.kt`).
+- **Files created:**
+  - `android/app/src/main/java/com/clothingfinder/app/data/checklist/ChecklistEntity.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/checklist/ChecklistRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/checklist/ChecklistViewModel.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/checklist/ChecklistScreen.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/ChecklistTest.kt` (12 unit tests)
+- **Files modified:**
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/outfit/OutfitViewModels.kt`, `OutfitScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 46s` (`76` Android JVM unit tests passed across 24 test suites, including `12/12` in `ChecklistTest`, `0` skipped, `0` failures, `0` errors).
+- **OQ-24 & Verification Limitations:**
+  - OQ-24 (checklist behaviour after logout and account deletion) remains open and unimplemented per project instructions; the local `checklist_items` table is keyed only by `(outfit_id, listing_id)` with no user key.
+  - Physical-device Compose UI and SQLite persistence across process restart were not executed in JVM unit tests (`ChecklistTest` uses an in-memory `FakeChecklistDataSource`).
+  - S-11 remains `Blocked`; S-16 remains `Not Started`.
+
+
+## S-16 Inaccurate Listing Reports — Implementation Evidence (2026-11-28)
+
+- **Slice:** S-16 (Inaccurate Listing Reports — FR-15; AC-15.1–AC-15.7; EC-15, EC-40; Owner D, Batch 04)
+- **Status:** `Under Review`
+- **Backend implementation (`apps.catalog`):**
+  - Added `ListingReport` model (`id`, `listing` FK with `CASCADE`, `reporter` FK to `AUTH_USER_MODEL` with `CASCADE` for S-07 account deletion coordination, `details` TextField, `created_at`) in `backend/apps/catalog/models.py` and generated migration `backend/apps/catalog/migrations/0002_listingreport.py`.
+  - Registered `ListingReport` in Django Admin (`ListingReportAdmin` in `backend/apps/catalog/admin.py`) with `list_display = ("id", "listing", "reporter", "short_details", "created_at")`, `list_filter`, `search_fields`, and `readonly_fields` so administrators can view reports, associated listings, reporting users, details, and submission timestamps.
+  - Added `ListingReportCreateSerializer` in `backend/apps/catalog/serializers.py` (requires non-blank `details` up to 2000 chars; no invented report categories).
+  - Added `ListingReportView` (`IsAuthenticated`, `POST /api/v1/listings/<uuid:listing_id>/report/`) in `backend/apps/catalog/views.py` and `urls.py`: rejects anonymous users (`401`), missing listings (`404`), and ineligible listings including shoes/accessories (`400`, reusing `_is_listing_eligible`), persists the report with `reporter=request.user`, and returns `201 Created` with truthful confirmation stating that the original retailer remains responsible for correcting listing information.
+- **Android implementation:**
+  - Created `ReportDtos.kt` (`ListingReportRequest`, `ListingReportResponseDto`) and `ReportApi.kt` in `android/app/src/main/java/com/clothingfinder/app/data/report/api/`.
+  - Created `ReportRepository.kt` (`ListingReportDataSource`, `ListingReportRepository`) enforcing authentication, connectivity, and non-blank details, and mapping HTTP 401 to `AuthenticationRequiredException` and server validation errors truthfully.
+  - Wired `AppContainer.reports` in `AppContainer.kt`.
+  - Created `ReportViewModel.kt` (`Idle`, `SignedOut`, `Submitting`, `Success`, `Error` states; duplicate submission guard while `Submitting`) and `ReportDialog.kt` (`ReportListingDialog` identifying the listing and retailer, showing sign-in prompt when unauthenticated, disabling duplicate submits, and displaying truthful confirmation/failure).
+  - Added `"Report Inaccurate Listing"` button and `ReportListingDialog` to `ListingDetailScreen` (`ListingScreens.kt`) and wired `ReportViewModel` + `onSignIn` in `AppNavigation.kt`.
+- **Files created:**
+  - `backend/apps/catalog/migrations/0002_listingreport.py`
+  - `backend/apps/catalog/tests/test_reports.py` (6 tests)
+  - `android/app/src/main/java/com/clothingfinder/app/data/report/api/ReportDtos.kt`, `ReportApi.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/data/report/ReportRepository.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/report/ReportViewModel.kt`, `ReportDialog.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/ReportTest.kt` (10 tests: 6 repository + 4 ViewModel)
+- **Files modified:**
+  - `backend/apps/catalog/models.py`, `admin.py`, `serializers.py`, `views.py`, `urls.py`
+  - `android/app/src/main/java/com/clothingfinder/app/data/AppContainer.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/navigation/AppNavigation.kt`
+  - `plan.md`, `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps.catalog.tests.test_reports --noinput -v 2` → `Ran 6 tests in 4.958s — OK`
+  - `python manage.py test apps --noinput -v 2` → `Ran 173 tests in 216.644s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 2m 18s` (`ReportRepositoryTest`: `6/6`, `ReportViewModelTest`: `4/4`, total `86` Android JVM unit tests passed across 26 suites, `0` skipped/failed/errors).
+- **Limitations:**
+  - No external report-forwarding service, retailer notification, or resolution SLA is implemented (by approved FR-15 / EC-40 decision).
+  - Live Compose UI and physical-device end-to-end flows were not executed in automated JVM unit tests.
+  - S-11 remains `Blocked`.
+
+
+## Master Project Execution — System Audit, Design System & Full Verification (2026-11-28)
+
+- **Scope:** Full 6-phase audit, backend/Android contract verification, Apple-inspired minimalist fashion design system (`Theme.kt`, `Components.kt`), UI/UX refinement across all implemented Android screens, and full regression verification.
+- **Status Control (`AGENTS.md` §11):** All 15 implemented slices (`S-01`–`S-10`, `S-12`–`S-16`) remain `Under Review` pending human acceptance sign-off; `S-11` remains `Blocked` (FR-07 client-evidence gate / OQ-01).
+- **Files created:**
+  - `android/app/src/main/java/com/clothingfinder/app/ui/theme/Components.kt` (`FashionScaffold`, `FashionCard`, `FashionPrimaryButton`, `FashionSecondaryButton`, `FashionNoticeBanner`, `FashionLoadingState`, `FashionMessageState`)
+- **Files modified:**
+  - `android/app/src/main/java/com/clothingfinder/app/ui/theme/Theme.kt` (`FashionColors`, `FashionLightColorScheme`, `FashionTypography`, `FashionShapes`)
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/auth/AuthScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/wardrobe/FavouritesScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/outfit/OutfitScreens.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/comparison/ComparisonScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/sizeprofile/SizeProfileScreen.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/checklist/ChecklistScreen.kt`
+  - `docs/workflow/evidence-log.md`, `docs/workflow/plan-history.md`
+- **Verification results:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps --noinput -v 2` → `Ran 173 tests in 221.861s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 1m 52s` (`26` suites, `86` Android JVM unit tests passed, `0` failures, `0` errors, `0` skipped).
+- **Configuration & Security Audit:**
+  - `backend/.env` is gitignored (`600` perms); `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, and `DB_*` are set.
+  - `SERPER_API_KEY`, `JWT_SIGNING_KEY`, `GOOGLE_OIDC_CLIENT_ID`, and `EMAIL_*` are not populated in `backend/.env` and must be supplied via local environment variables for live runtime demonstration.
+
+
+## Scope Reduction — FR-02, FR-07 & S-11 Removal (2026-11-29)
+
+- **Authorization:** Project owner authorized removal of FR-02 (AI-assisted style clarification) and FR-07 (optional complete outfit suggestions) due to insufficient identifiable client evidence.
+- **Changes applied:**
+  - `docs/requirements/PRD.md`: Marked FR-02 and FR-07 as Removed; marked AC-03.6 inactive without FR-07; updated EC-02–EC-05, OQ-01, OQ-02, and FR traceability crosswalk.
+  - `plan.md`: Updated to Version 2.0 (15-slice active baseline); removed S-11 from Batch 03 and dependencies; updated S-01 requirements to FR-01, FR-03; updated requirement coverage table.
+  - `docs/architecture/architecture.md`: Updated system overview, Search & Discovery, Outfit Management, and open-items table to reflect FR-02/FR-07 removal.
+  - `README.md`: Created complete project setup, environment variable, and test-execution guide.
+- **Verification:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `JWT_SIGNING_KEY=dummy-test-key python manage.py test apps --noinput` → `Ran 173 tests in 132.345s — OK`
+  - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 36s`

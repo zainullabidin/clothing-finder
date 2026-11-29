@@ -1,8 +1,8 @@
 # Clothing Finder — Master Implementation Plan
 
-Version: 1.9
-Baseline: D4 corrected 16-slice implementation baseline
-Status: S-01 search and deterministic mocked summarization, S-02, S-03 Listing Freshness, and S-04 are implemented and under human review; live retailer extraction and FR-02 clarification remain gated.
+Version: 2.0
+Baseline: D4 corrected 15-slice implementation baseline (FR-02 and FR-07 removed; S-11 removed)
+Status: S-01 through S-10 and S-12 through S-16 implemented and under human review. FR-02 (AI style clarification) and FR-07 (complete outfit suggestions) removed — insufficient identifiable client evidence. S-11 (Complete Outfit Suggestions) removed accordingly. Live retailer extraction remains gated pending per-retailer approval.
 
 ## 0. Product objective
 
@@ -30,7 +30,7 @@ Build an Android clothing-discovery and outfit-planning application for Pakistan
 |---|---|---|---|---|
 | 01 | S-02 | S-01 | S-04 | S-03 |
 | 02 | S-05 | S-08 | S-06 | S-07 |
-| 03 | S-09 | S-10 | S-12 | S-11 |
+| 03 | S-09 | S-10 | S-12 | ~~S-11~~ |
 | 04 | S-13 | S-14 | S-15 | S-16 |
 
 Each member receives four slices, one per batch.
@@ -46,7 +46,7 @@ Unless a slice section states an additional approved condition, its acceptance b
 
 | ID | Slice | Requirements | Owner | Initial status |
 |---|---|---|---|---|
-| S-01 | Search & Style Clarification | FR-01, FR-02, FR-03 | B | Under Review |
+| S-01 | Search & Style Selection | FR-01, FR-03 | B | Under Review |
 | S-02 | Product Listings & Purchase Routes | FR-04, FR-12, FR-13 | A | Under Review |
 | S-03 | Listing Freshness | FR-13, NFR-04 | D | Under Review |
 | S-04 | Authentication & Account Access | FR-09, FR-10, FR-15, FR-16 foundation | C | Under Review |
@@ -54,8 +54,7 @@ Unless a slice section states an additional approved condition, its acceptance b
 S-01:
 - Preserve entered search criteria.
 - Explain preference conflicts and closest alternatives.
-- AI-assisted summarization is in scope; its exact inputs, output contract, provider and privacy handling require approved supporting design before implementation.
-- FR-02 remains conditional on identifiable client evidence.
+- FR-02 (AI-assisted style clarification) **removed** — insufficient identifiable client evidence (project owner authorized, 29 Nov 2026).
 
 S-02:
 - Centralized Listings & Retrieval.
@@ -140,10 +139,10 @@ S-07 and S-08 require coordinated contracts and testing.
 
 | ID | Slice | Requirements | Owner | Initial status |
 |---|---|---|---|---|
-| S-09 | Current Outfit Creation & Customization | FR-05, FR-06 | A | Not Started |
-| S-10 | Currency & Outfit Budget | FR-14 | B | Not Started |
-| S-11 | Complete Outfit Suggestions | FR-07, FR-03.6 | D | Not Started |
-| S-12 | Colour & Skin-Tone Guidance | FR-08 | C | Not Started |
+| S-09 | Current Outfit Creation & Customization | FR-05, FR-06 | A | Under Review |
+| S-10 | Currency & Outfit Budget | FR-14 | B | Under Review |
+| S-11 | ~~Complete Outfit Suggestions~~ | ~~FR-07, FR-03.6~~ | D | **Removed** |
+| S-12 | Colour & Skin-Tone Guidance | FR-08 | C | Under Review |
 
 S-09:
 - Manual outfit creation is the primary path.
@@ -156,11 +155,8 @@ S-10:
 - Incomplete conversions prevent budget classification.
 
 S-11:
-- Optional complete outfit suggestions.
-- A complete suggestion contains a top and bottom or one one-piece clothing item.
-- Preserve user control and customization.
-- Client evidence remains a gate.
-- Budget evaluation requires the relevant S-10 capability.
+- **Status: Removed — FR-07 (complete outfit suggestions) and FR-02 (AI style clarification) removed by project owner authorization (29 Nov 2026). Insufficient identifiable client evidence for both features. S-11 had no independent requirements beyond FR-07 and FR-03.6 (which is inactive without FR-07). No implementation was produced.**
+- S-09 manual outfit creation remains primary and unchanged.
 
 S-12:
 - Optional advisory guidance.
@@ -170,16 +166,16 @@ S-12:
 Execution:
 S-09 and S-12 can start independently.
 S-10 follows outfit and currency readiness.
-S-11 requires S-01, S-02 and S-09, with its client-evidence gate.
+~~S-11~~ removed (FR-07 removed).
 
 ### Batch 04 — Additional Requirements and Reporting
 
 | ID | Slice | Requirements | Owner | Initial status |
 |---|---|---|---|---|
-| S-13 | Clothing Comparison | FR-17 | A | Not Started |
-| S-14 | Personal Size Profile | FR-18 | B | Not Started |
-| S-15 | Shopping Checklist | FR-19 | C | Not Started |
-| S-16 | Inaccurate Listing Reports | FR-15 | D | Not Started |
+| S-13 | Clothing Comparison | FR-17 | A | Under Review |
+| S-14 | Personal Size Profile | FR-18 | B | Under Review |
+| S-15 | Shopping Checklist | FR-19 | C | Under Review |
+| S-16 | Inaccurate Listing Reports | FR-15 | D | Under Review |
 
 S-13:
 - Guest-accessible temporary comparison.
@@ -224,7 +220,7 @@ Batch 02:
 Batch 03:
 - S-09 depends on S-02.
 - S-10 depends on S-02 and S-09.
-- S-11 depends on S-01, S-02 and S-09.
+- ~~S-11~~ removed.
 - S-12 depends on S-01.
 
 Batch 04:
@@ -240,12 +236,12 @@ These are logical prerequisites, not requirements for separate physical packages
 | Requirement | Slice ownership |
 |---|---|
 | FR-01 | S-01 |
-| FR-02 | S-01, conditional |
-| FR-03 | S-01, S-11 |
+| FR-02 | Removed (insufficient client evidence) |
+| FR-03 | S-01 (FR-03.6 inactive with FR-07 removal) |
 | FR-04 | S-02 |
 | FR-05 | S-09 |
 | FR-06 | S-09 |
-| FR-07 | S-11, conditional |
+| FR-07 | Removed (insufficient client evidence) |
 | FR-08 | S-12 |
 | FR-09 | S-04, S-05, S-06 |
 | FR-10 | S-06, S-07 |
@@ -259,7 +255,7 @@ These are logical prerequisites, not requirements for separate physical packages
 | FR-18 | S-14 |
 | FR-19 | S-15 |
 
-All 19 functional requirements must remain covered.
+All 17 active functional requirements (FR-01, FR-03–FR-06, FR-08–FR-19) remain covered. FR-02 and FR-07 were removed by project owner authorization.
 
 ## 6. Non-functional requirements
 
@@ -330,7 +326,7 @@ Batch completion requires all four slice reviews, integration evidence and a bat
 
 Approved for Phase 01:
 - PostgreSQL remains the server database and existing Django database configuration is preserved.
-- S-01 includes AI-assisted summarization; FR-02 clarification retains its client-evidence condition.
+- S-01 includes AI-assisted summarization; FR-02 clarification has been removed due to insufficient client evidence.
 - S-02 uses Serper.dev with `gl=pk`, optional city targeting and Python extraction of available facts/image references from discovered retailer URLs.
 - S-03 refreshes missing timestamps and timestamps older than 24 hours on eligible online detail views; failed attempts do not advance the successful timestamp.
 - S-04 uses a custom Django user model, JWT API authentication, required email verification, email/password access, Google OAuth 2.0/OIDC, email recovery, guest browsing and backend authorization. Existing users link Google manually from authenticated Account Settings; matching emails never auto-link; verified Google sign-in may create a new account when no collision exists.
@@ -348,7 +344,6 @@ Approved for Phase 01:
 
 Still unresolved or gated:
 - AI summarization provider, privacy/data-sharing policy and exact output contract.
-- Identifiable client evidence for activating FR-02 clarification.
 - Per-retailer permission, extraction feasibility, field completeness, rate/cost limits and source-specific behavior.
 - Separate permission/access validation and live-extraction approval for each approved retailer candidate.
 - NFR-01 test profile and measured evidence; approved limits are not proof of compliance.
