@@ -48,13 +48,13 @@ Fixture-image URLs are rewritten by the serialiser to be host-relative (not `127
 
 Backend:
 - `FR02_CLARIFICATION_ENABLED`, `FR02_GATE_REASON` settings removed
-- `is_mocked` and `clarification_active` fields removed from `SearchSummary`
-- `"clarification"` key removed from `ClothingSearchView` live response
-- `DeterministicMockSummarizer` renamed; `provider_mode` changed from `deterministic_mock` to `deterministic`
+- `is_mocked` and `clarification_active` fields removed from `SearchSummary` and all active API responses
+- `"clarification"` key removed from `ClothingSearchView` and `SearchOptionsView`
+- `DeterministicMockSummarizer` renamed to `DeterministicSearchSummarizer`; `provider_mode` changed from `deterministic_mock` to `deterministic`
 
 Android:
 - `SearchSummaryCard` no longer renders "development mock" label
-- Obsolete `ClarificationStatusDto` and UI strings stripped from active code paths
+- Obsolete `ClarificationStatusDto` and UI strings removed from `SearchDtos.kt` and active code paths
 
 ### Task 5 — Physical-Device UI Corrections
 
@@ -207,9 +207,7 @@ adb install android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 8. Next Steps for Next Session
 
-1. **Retailer approval** — Review `docs/retailer-candidates.md` and approve one source for live extraction
+1. **Retailer approval** — Review `docs/retailer-candidates.md` (Khaadi is the strongest technical candidate; SAPPHIRE and Outfitters have technical/access blockers) and approve any eligible source for live extraction
 2. **Physical-device acceptance** — Confirm all flows on Infinix Hot 10 Play; mark slices Accepted
-3. **Summarizer naming** — Decide whether to fully rename `DeterministicMockSummarizer` → `DeterministicSearchSummarizer` and `deterministic_mock` → `deterministic` across all files
-4. **`is_mocked` / `clarification_active`** — Decide whether to fully strip from backend response or keep for internal debug visibility
-5. **Remaining slice acceptance** — Human review of S-01 through S-10 and S-12–S-16
-6. **University submission** — Prepare final deliverable per `docs/project/Final Project Deliverable (D4).docx` requirements
+3. **Remaining slice acceptance** — Human review of S-01 through S-10 and S-12–S-16
+4. **University submission** — Prepare final deliverable per `docs/project/Final Project Deliverable (D4).docx` requirements

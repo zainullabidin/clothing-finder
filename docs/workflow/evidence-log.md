@@ -1121,3 +1121,20 @@ None — documentation only.
   - `android/app/src/main/java/com/clothingfinder/app/data/search/api/SearchDtos.kt`, `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchViewModel.kt`
   - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingScreens.kt`, `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchScreen.kt`
   - `android/app/src/test/java/com/clothingfinder/app/SearchDtoTest.kt`, `SearchRepositoryTest.kt`, `SearchViewModelTest.kt`, `ColourGuidanceTest.kt`, `android/app/src/androidTest/java/com/clothingfinder/app/SearchScreensTest.kt`
+
+
+## Retailer Validation & Live Integration Verification (2026-11-29)
+
+- **Scope:** Empirical validation of all three candidate retailers (`pk.sapphireonline.pk`, `outfitters.com.pk`, `pk.khaadi.com`), minimal live Serper API check (`gl=pk`), audit of code vs. handoff claims (`is_mocked`/`clarification_active`/`DeterministicSearchSummarizer`), configuration verification (`API_BASE_URL`, `network_security_config.xml`, 4s discovery budget, approved-source gating), and full regression suite runs.
+- **Retailer Validation Findings (all sources remain `CANDIDATE`, `extraction_enabled=False`):**
+  - `Khaadi` (`pk.khaadi.com`): `robots.txt` HTTP 200; ToS at `terms-condition-pk.html`; tested `/kurta/1-26-412-A-A1-VG_MULTI.html` and `/kurta/1-26-412-A-B1-VG_MULTI.html` (HTTP 200). Full `schema.org/Product` JSON-LD extracted (`name`, `description`, `price_amount`, `currency=PKR`, `stock_status=IN_STOCK`, `image_url`, `purchase_url`) and passed `normalize_product()`. Images accessible (`HEAD 200 image/jpeg`). Recommended for human approval (strip `?source=` params per `robots.txt`).
+  - `SAPPHIRE` (`pk.sapphireonline.pk`): `robots.txt` HTTP 200; tested `/collections/unstitched-shop-by-category-sale/products/0000USGDADD8.html` and `0002472FUS4B.html` (HTTP 200). No `Product` JSON-LD, no `og:image`/`product:price` meta tags, lazy-loaded `data:image/png;base64,...` image placeholders; `normalize_product()` returned `None`. Not compatible with existing extractor without custom parser.
+  - `Outfitters` (`outfitters.com.pk`): `robots.txt` HTTP 200 (Shopify storefront requiring UCP/MCP agent interfaces); ToS at `pages/terms-conditions`; direct HTTP requests to `/collections/women`, `/collections/women.json`, and `/products/f0155-309` returned `HTTP 429 Too Many Requests`. Blocked by rate-limiting/anti-bot control.
+- **Serper Verification:** Minimal live request (`q='women kurta Pakistan clothing'`, `gl=pk`, `num=5`) via `backend/scripts/verify_serper.py` returned `HTTP 200`, 5 organic results, `credits: 1` remaining. No credentials exposed.
+- **Code Consistency Audit:** Verified `backend/apps/discovery/services/summarizer.py` (`DeterministicSearchSummarizer`, `provider_mode="deterministic"`), `backend/apps/discovery/views.py`, `backend/apps/discovery/services/search.py`, and `android/app/src/main/java/com/clothingfinder/app/data/search/api/SearchDtos.kt` already have `is_mocked`, `clarification_active`, and `ClarificationStatusDto` removed; reconciled stale notes in `LIVE_INTEGRATION_HANDOFF.md`.
+- **Verification Commands:**
+  - `python manage.py check` → `System check identified no issues (0 silenced).`
+  - `python manage.py makemigrations --check --dry-run` → `No changes detected`
+  - `python manage.py test apps --noinput` → `Ran 179 tests in 185.041s — OK`
+  - `./android/gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 10s`
+  - `./android/gradlew -p android testDebugUnitTest --rerun-tasks --offline` → `BUILD SUCCESSFUL in 1m 21s` (`Suites: 26, Tests: 86, Failures: 0, Errors: 0, Skipped: 0`)
