@@ -5,6 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.clothingfinder.app.data.ListingDataSource
 import com.clothingfinder.app.data.api.ListingDto
+import com.clothingfinder.app.data.comparison.ComparisonDataSource
+import com.clothingfinder.app.data.comparison.ComparisonSelectionResult
+import com.clothingfinder.app.data.outfit.OutfitDataSource
+import com.clothingfinder.app.data.outfit.api.OutfitDto
+import com.clothingfinder.app.data.sizeprofile.SizeProfileDataSource
+import com.clothingfinder.app.data.sizeprofile.api.SizeProfileDto
 import com.clothingfinder.app.data.wardrobe.AuthenticationRequiredException
 import com.clothingfinder.app.data.wardrobe.FavouriteDataSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,12 +102,26 @@ class ListingDetailViewModel(
     private val id: String,
     private val source: ListingDataSource,
     private val favourites: FavouriteDataSource? = null,
+    private val outfit: OutfitDataSource? = null,
+    private val comparison: ComparisonDataSource? = null,
+    private val sizeProfileRepo: SizeProfileDataSource? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ListingDetailState>(ListingDetailState.Loading)
     val state: StateFlow<ListingDetailState> = _state.asStateFlow()
 
     private val _favouriteError = MutableStateFlow<String?>(null)
     val favouriteError: StateFlow<String?> = _favouriteError.asStateFlow()
+
+    private val _outfitMessage = MutableStateFlow<String?>(null)
+    val outfitMessage: StateFlow<String?> = _outfitMessage.asStateFlow()
+
+    private val _compareMessage = MutableStateFlow<String?>(null)
+    val compareMessage: StateFlow<String?> = _compareMessage.asStateFlow()
+
+    val outfits: StateFlow<List<OutfitDto>> = outfit?.outfits ?: MutableStateFlow(emptyList())
+
+    val sizeProfile: StateFlow<SizeProfileDto?> =
+        sizeProfileRepo?.profile ?: MutableStateFlow(null)
 
     val isFavourited: StateFlow<Boolean> =
         favourites?.favourites
@@ -114,6 +134,14 @@ class ListingDetailViewModel(
         val repo = favourites
         if (repo != null && repo.isSignedIn()) {
             viewModelScope.launch { runCatching { repo.refresh() } }
+        }
+        val outfitRepo = outfit
+        if (outfitRepo != null && outfitRepo.isSignedIn()) {
+            viewModelScope.launch { runCatching { outfitRepo.loadOutfits() } }
+        }
+        val sizeRepo = sizeProfileRepo
+        if (sizeRepo != null && sizeRepo.isSignedIn()) {
+            viewModelScope.launch { runCatching { sizeRepo.loadProfile() } }
         }
     }
 
@@ -146,6 +174,51 @@ class ListingDetailViewModel(
     fun clearFavouriteError() {
         _favouriteError.value = null
     }
+
+    fun addToOutfit(outfitId: String) {
+        val outfitRepo = outfit ?: return
+        _outfitMessage.value = null
+        viewModelScope.launch {
+            try {
+                val updated = outfitRepo.addItem(outfitId, id)
+                _outfitMessage.value = "Added to ${updated.name}."
+            } catch (error: Exception) {
+                _outfitMessage.value = error.message ?: "Could not add item to outfit."
+            }
+        }
+    }
+
+    fun createAndAddToOutfit(name: String) {
+        val outfitRepo = outfit ?: return
+        _outfitMessage.value = null
+        viewModelScope.launch {
+            try {
+                val created = outfitRepo.createOutfit(name)
+                val updated = outfitRepo.addItem(created.id, id)
+                _outfitMessage.value = "Added to ${updated.name}."
+            } catch (error: Exception) {
+                _outfitMessage.value = error.message ?: "Could not add item to outfit."
+            }
+        }
+    }
+
+    fun clearOutfitMessage() {
+        _outfitMessage.value = null
+    }
+
+    fun addToCompare() {
+        val repo = comparison ?: return
+        _compareMessage.value = when (repo.addListing(id)) {
+            ComparisonSelectionResult.Added -> "Added to comparison (${repo.selectedIds.value.size}/3)."
+            ComparisonSelectionResult.AlreadySelected -> "Already selected for comparison."
+            ComparisonSelectionResult.LimitReached -> "Comparison is full (maximum 3 items). Remove or replace an item first."
+            else -> null
+        }
+    }
+
+    fun clearCompareMessage() {
+        _compareMessage.value = null
+    }
 }
 
 class ListingListViewModelFactory(
@@ -161,8 +234,11 @@ class ListingDetailViewModelFactory(
     private val id: String,
     private val source: ListingDataSource,
     private val favourites: FavouriteDataSource? = null,
+    private val outfit: OutfitDataSource? = null,
+    private val comparison: ComparisonDataSource? = null,
+    private val sizeProfile: SizeProfileDataSource? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        ListingDetailViewModel(id, source, favourites) as T
+        ListingDetailViewModel(id, source, favourites, outfit, comparison, sizeProfile) as T
 }

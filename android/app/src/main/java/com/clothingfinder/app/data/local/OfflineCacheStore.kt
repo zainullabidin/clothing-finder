@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.clothingfinder.app.data.api.ListingDto
+import com.clothingfinder.app.data.outfit.api.OutfitDto
 import com.clothingfinder.app.data.wardrobe.api.FavouriteDto
 import com.google.gson.Gson
 
@@ -27,6 +28,13 @@ interface OfflineCacheStore {
     fun getListing(accountId: String, listingId: String): ListingDto?
     fun saveFavourites(accountId: String, favourites: List<FavouriteDto>)
     fun getFavourites(accountId: String): List<FavouriteDto>
+
+    // Outfit caching (read-only offline; writes require internet per ADR-003)
+    fun saveOutfits(accountId: String, outfits: List<OutfitDto>) {}
+    fun saveOutfit(accountId: String, outfit: OutfitDto) {}
+    fun getOutfits(accountId: String): List<OutfitDto> = emptyList()
+    fun getOutfit(accountId: String, outfitId: String): OutfitDto? = null
+    fun removeOutfit(accountId: String, outfitId: String) {}
 
     /**
      * Permanently removes all cached listings, favourites, and pending sync
@@ -75,12 +83,30 @@ class SqliteOfflineCacheStore(
             """.trimIndent()
         )
         createPendingOpsTable(db)
+        createOutfitsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             createPendingOpsTable(db)
         }
+        if (oldVersion < 3) {
+            createOutfitsTable(db)
+        }
+    }
+
+    private fun createOutfitsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_OUTFITS (
+                account_id TEXT NOT NULL,
+                outfit_id TEXT NOT NULL,
+                json_payload TEXT NOT NULL,
+                cached_at_ms INTEGER NOT NULL,
+                PRIMARY KEY (account_id, outfit_id)
+            )
+            """.trimIndent()
+        )
     }
 
     private fun createPendingOpsTable(db: SQLiteDatabase) {
@@ -248,6 +274,91 @@ class SqliteOfflineCacheStore(
             results
         }.getOrDefault(emptyList())
 
+    override fun saveOutfits(accountId: String, outfits: List<OutfitDto>) {
+        runCatching {
+            val db = writableDatabase
+            val now = System.currentTimeMillis()
+            db.beginTransaction()
+            try {
+                db.delete(TABLE_OUTFITS, "account_id = ?", arrayOf(accountId))
+                for (outfit in outfits) {
+                    val values = ContentValues().apply {
+                        put("account_id", accountId)
+                        put("outfit_id", outfit.id)
+                        put("json_payload", gson.toJson(outfit))
+                        put("cached_at_ms", now)
+                    }
+                    db.insertWithOnConflict(TABLE_OUTFITS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }
+    }
+
+    override fun saveOutfit(accountId: String, outfit: OutfitDto) {
+        runCatching {
+            val values = ContentValues().apply {
+                put("account_id", accountId)
+                put("outfit_id", outfit.id)
+                put("json_payload", gson.toJson(outfit))
+                put("cached_at_ms", System.currentTimeMillis())
+            }
+            writableDatabase.insertWithOnConflict(TABLE_OUTFITS, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    override fun getOutfits(accountId: String): List<OutfitDto> =
+        runCatching {
+            val db = readableDatabase
+            val results = mutableListOf<OutfitDto>()
+            db.query(
+                TABLE_OUTFITS,
+                arrayOf("json_payload"),
+                "account_id = ?",
+                arrayOf(accountId),
+                null,
+                null,
+                "cached_at_ms DESC",
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val json = cursor.getString(0)
+                    runCatching { gson.fromJson(json, OutfitDto::class.java) }
+                        .getOrNull()
+                        ?.let(results::add)
+                }
+            }
+            results
+        }.getOrDefault(emptyList())
+
+    override fun getOutfit(accountId: String, outfitId: String): OutfitDto? =
+        runCatching {
+            val db = readableDatabase
+            db.query(
+                TABLE_OUTFITS,
+                arrayOf("json_payload"),
+                "account_id = ? AND outfit_id = ?",
+                arrayOf(accountId, outfitId),
+                null,
+                null,
+                null,
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                gson.fromJson(cursor.getString(0), OutfitDto::class.java)
+            }
+        }.getOrNull()
+
+    override fun removeOutfit(accountId: String, outfitId: String) {
+        runCatching {
+            writableDatabase.delete(
+                TABLE_OUTFITS,
+                "account_id = ? AND outfit_id = ?",
+                arrayOf(accountId, outfitId),
+            )
+        }
+    }
+
     override fun clearAccount(accountId: String) {
         runCatching {
             val db = writableDatabase
@@ -256,6 +367,7 @@ class SqliteOfflineCacheStore(
                 db.delete(TABLE_LISTINGS, "account_id = ?", arrayOf(accountId))
                 db.delete(TABLE_FAVOURITES, "account_id = ?", arrayOf(accountId))
                 db.delete(TABLE_PENDING_OPS, "account_id = ?", arrayOf(accountId))
+                db.delete(TABLE_OUTFITS, "account_id = ?", arrayOf(accountId))
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -371,9 +483,10 @@ class SqliteOfflineCacheStore(
 
     private companion object {
         const val DB_NAME = "clothing_finder_cache.db"
-        const val DB_VERSION = 2
+        const val DB_VERSION = 3
         const val TABLE_LISTINGS = "cached_listings"
         const val TABLE_FAVOURITES = "cached_favourites"
         const val TABLE_PENDING_OPS = "pending_favourite_ops"
+        const val TABLE_OUTFITS = "cached_outfits"
     }
 }
