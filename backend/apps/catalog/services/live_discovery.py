@@ -175,7 +175,11 @@ def discover_and_ingest_listings(
     rejected_unsafe_count = 0
     failed_count = 0
 
-    for item in discovered[:max_urls]:
+    attempted_urls = 0
+
+    for item in discovered:
+        if attempted_urls >= max_urls:
+            break
         if (time.monotonic() - started) >= timeout_budget_seconds:
             break
         parsed = urlsplit(item.url)
@@ -185,6 +189,7 @@ def discover_and_ingest_listings(
             rejected_unapproved_count += 1
             continue
 
+        attempted_urls += 1
         allowed_hosts = [hostname]
         try:
             validated_url = validate_retailer_url(item.url, allowed_hosts)
