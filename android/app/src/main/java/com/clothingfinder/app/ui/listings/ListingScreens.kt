@@ -1,7 +1,9 @@
 package com.clothingfinder.app.ui.listings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.SubcomposeAsyncImage
@@ -75,19 +79,30 @@ fun ListingListScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item { FashionPrimaryButton(text = "Search", onClick = onSearch) }
-                item { FashionSecondaryButton(text = "Compare", onClick = onCompare) }
-                item { FashionSecondaryButton(text = "Favourites", onClick = onFavourites) }
-                item { FashionSecondaryButton(text = "Outfits", onClick = onOutfits) }
+                FashionPrimaryButton(
+                    text = "Search clothing",
+                    onClick = onSearch,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { FashionSecondaryButton(text = "Compare", onClick = onCompare) }
+                    item { FashionSecondaryButton(text = "Favourites", onClick = onFavourites) }
+                    item { FashionSecondaryButton(text = "Outfits", onClick = onOutfits) }
+                }
             }
             HorizontalDivider(color = FashionColors.HairlineBorder)
             when (val value = state) {
                 ListingListState.Loading -> LoadingListings()
-                is ListingListState.Empty -> EmptyListings(value.fromCache)
+                is ListingListState.Empty -> EmptyListings(value.fromCache, onSearch = onSearch)
                 is ListingListState.Error -> ErrorListings(value.message, viewModel::load)
                 is ListingListState.Content -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -147,6 +162,8 @@ fun ListingCard(
                     text = listing.name ?: "Name unavailable",
                     style = MaterialTheme.typography.titleMedium,
                     color = FashionColors.ObsidianInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = listing.price?.let { "${it.currency} ${it.amount}" } ?: "Price unavailable",
@@ -419,10 +436,33 @@ private fun ProductImage(
     SubcomposeAsyncImage(
         model = model,
         contentDescription = contentDescription,
-        modifier = modifier,
+        modifier = modifier.background(FashionColors.WarmStone),
         contentScale = contentScale,
-        loading = { CircularProgressIndicator(modifier = Modifier.size(32.dp)) },
-        error = { Text("Image unavailable") },
+        loading = {
+            Box(
+                modifier = Modifier.fillMaxSize().background(FashionColors.WarmStone),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = FashionColors.MutedSlate,
+                )
+            }
+        },
+        error = {
+            Box(
+                modifier = Modifier.fillMaxSize().background(FashionColors.WarmStone).padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Image unavailable",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = FashionColors.MutedSlate,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
     )
 }
 
@@ -433,13 +473,15 @@ fun LoadingListings() = FashionLoadingState(
 )
 
 @Composable
-fun EmptyListings(fromCache: Boolean = false) = FashionMessageState(
-    title = if (fromCache) "Offline Cache Empty" else "No Listings Available",
+fun EmptyListings(fromCache: Boolean = false, onSearch: (() -> Unit)? = null) = FashionMessageState(
+    title = if (fromCache) "Offline Cache Empty" else "Discover Clothing",
     subtitle = if (fromCache) {
         "No stored clothing listings are available offline."
     } else {
-        "No eligible clothing listings are available."
+        "No eligible clothing listings are available. Search by style, occasion, or budget to discover items."
     },
+    actionLabel = if (!fromCache && onSearch != null) "Search clothing" else null,
+    onAction = if (!fromCache) onSearch else null,
 )
 
 @Composable

@@ -7,7 +7,6 @@ import com.clothingfinder.app.data.api.ListingDto
 import com.clothingfinder.app.data.api.PriceDto
 import com.clothingfinder.app.data.api.SourceDto
 import com.clothingfinder.app.data.api.StockDto
-import com.clothingfinder.app.data.search.api.ClarificationStatusDto
 import com.clothingfinder.app.data.search.api.SearchConflictDto
 import com.clothingfinder.app.data.search.api.SearchCriteriaDto
 import com.clothingfinder.app.data.search.api.SearchOptionsDto
@@ -33,7 +32,6 @@ class SearchScreensTest {
                     options = SearchOptionsDto(
                         predefinedStyles = listOf("Casual"),
                         occasions = listOf("Everyday"),
-                        clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate"),
                     ),
                     validationError = "Select a predefined style or enter a style description.",
                     offlineError = "Internet is required for a new clothing search.",
@@ -84,13 +82,10 @@ class SearchScreensTest {
                     suggestedActions = listOf("Increase or clear budget"),
                 )
             ),
-            clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate"),
             summary = SearchSummaryDto(
                 text = "No exact match was found for 'Casual / linen kurta'.",
-                providerMode = "deterministic_mock",
-                isMocked = true,
-                clarificationActive = false,
-                limitations = listOf("Deterministic development summary"),
+                providerMode = "deterministic",
+                limitations = emptyList(),
             ),
             exactMatches = emptyList(),
             closestAlternatives = listOf(alt),
@@ -105,7 +100,6 @@ class SearchScreensTest {
                     options = SearchOptionsDto(
                         predefinedStyles = listOf("Casual"),
                         occasions = listOf("Everyday"),
-                        clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate"),
                     ),
                     resultState = SearchUiState.Content(response),
                 ),

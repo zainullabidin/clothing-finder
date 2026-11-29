@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,11 +13,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -24,13 +24,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,10 +43,17 @@ import com.clothingfinder.app.data.api.ListingDto
 import com.clothingfinder.app.data.search.api.ColourGuidanceResponseDto
 import com.clothingfinder.app.data.search.api.SearchConflictDto
 import com.clothingfinder.app.data.search.api.SearchCriteriaDto
-import com.clothingfinder.app.data.search.api.SearchResponseDto
 import com.clothingfinder.app.data.search.api.SearchSummaryDto
 import com.clothingfinder.app.ui.listings.ListingCard
+import com.clothingfinder.app.ui.theme.BannerTone
+import com.clothingfinder.app.ui.theme.FashionCard
+import com.clothingfinder.app.ui.theme.FashionColors
+import com.clothingfinder.app.ui.theme.FashionLoadingState
+import com.clothingfinder.app.ui.theme.FashionMessageState
+import com.clothingfinder.app.ui.theme.FashionNoticeBanner
+import com.clothingfinder.app.ui.theme.FashionPrimaryButton
 import com.clothingfinder.app.ui.theme.FashionScaffold
+import com.clothingfinder.app.ui.theme.FashionSecondaryButton
 
 @Composable
 fun SearchScreen(
@@ -92,168 +104,200 @@ fun SearchScreenContent(
     onClearPredefinedStyle: () -> Unit,
     onListingSelected: (String) -> Unit,
 ) {
+    var showMoreFilters by rememberSaveable { mutableStateOf(false) }
+    var showGuidance by rememberSaveable { mutableStateOf(false) }
+
     FashionScaffold(title = "Search clothing", onBack = onBack) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-
-        item {
-            Text("Predefined style (optional)", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                state.options.predefinedStyles.forEach { style ->
-                    FilterChip(
-                        selected = state.input.predefinedStyle == style,
-                        onClick = { onSelectPredefinedStyle(style) },
-                        label = { Text(style) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+            item {
+                FashionCard(contentPadding = PaddingValues(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = state.input.styleQuery,
+                            onValueChange = onStyleQueryChange,
+                            label = { Text("Style description") },
+                            placeholder = { Text("e.g. breathable linen kurta") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onSubmitSearch() }),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FashionPrimaryButton(
+                                text = "Search",
+                                onClick = onSubmitSearch,
+                                modifier = Modifier.weight(1f),
+                            )
+                            FashionSecondaryButton(
+                                text = "Clear",
+                                onClick = onClearCriteria,
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        item {
-            OutlinedTextField(
-                value = state.input.styleQuery,
-                onValueChange = onStyleQueryChange,
-                label = { Text("Style description") },
-                placeholder = { Text("e.g. breathable linen kurta") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        item {
-            Text("Occasion (optional)", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                state.options.occasions.forEach { occasion ->
-                    FilterChip(
-                        selected = state.input.occasion == occasion,
-                        onClick = { onSelectOccasion(occasion) },
-                        label = { Text(occasion) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    )
+            if (state.options.predefinedStyles.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Style",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = FashionColors.ObsidianInk,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.options.predefinedStyles) { style ->
+                                FilterChip(
+                                    selected = state.input.predefinedStyle == style,
+                                    onClick = { onSelectPredefinedStyle(style) },
+                                    label = { Text(style) },
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = state.input.budgetText,
-                    onValueChange = onBudgetChange,
-                    label = { Text("Max budget (PKR)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
+            item {
+                val activeFilters = listOfNotNull(
+                    state.input.occasion,
+                    state.input.budgetText.takeIf { it.isNotBlank() }?.let { "PKR $it" },
+                    state.input.cityText.takeIf { it.isNotBlank() },
                 )
-                OutlinedTextField(
-                    value = state.input.cityText,
-                    onValueChange = onCityChange,
-                    label = { Text("City (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
+                FashionCard(contentPadding = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Optional filters",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = FashionColors.ObsidianInk,
+                                )
+                                if (!showMoreFilters && activeFilters.isNotEmpty()) {
+                                    Text(
+                                        text = activeFilters.joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = FashionColors.MutedSlate,
+                                    )
+                                }
+                            }
+                            TextButton(onClick = { showMoreFilters = !showMoreFilters }) {
+                                Text(if (showMoreFilters) "Hide" else "Show")
+                            }
+                        }
+                        if (showMoreFilters) {
+                            if (state.options.occasions.isNotEmpty()) {
+                                Text(
+                                    text = "Occasion (optional)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = FashionColors.MutedSlate,
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    state.options.occasions.forEach { occasion ->
+                                        FilterChip(
+                                            selected = state.input.occasion == occasion,
+                                            onClick = { onSelectOccasion(occasion) },
+                                            label = { Text(occasion) },
+                                            modifier = Modifier.heightIn(min = 44.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = state.input.budgetText,
+                                    onValueChange = onBudgetChange,
+                                    label = { Text("Max budget (PKR)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = state.input.cityText,
+                                    onValueChange = onCityChange,
+                                    label = { Text("City (optional)") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                OptionalGuidanceSection(
+                    state = state,
+                    expanded = showGuidance,
+                    onToggleExpanded = { showGuidance = !showGuidance },
+                    onSelectColourGuidance = onSelectColourGuidance,
+                    onSelectSkinToneGuidance = onSelectSkinToneGuidance,
+                    onClearGuidance = onClearGuidance,
+                    onRetryGuidance = onRetryGuidance,
                 )
             }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(
-                    onClick = onSubmitSearch,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Search") }
-                OutlinedButton(
-                    onClick = onClearCriteria,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Clear") }
-            }
-        }
-
-        item {
-            OptionalGuidanceSection(
-                state = state,
-                onSelectColourGuidance = onSelectColourGuidance,
-                onSelectSkinToneGuidance = onSelectSkinToneGuidance,
-                onClearGuidance = onClearGuidance,
-                onRetryGuidance = onRetryGuidance,
-            )
-        }
 
         if (state.validationError != null) {
             item {
-                Text(
+                FashionNoticeBanner(
                     text = state.validationError,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
+                    tone = BannerTone.Error,
                 )
             }
         }
 
         if (state.offlineError != null) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                ) {
-                    Text(
-                        text = state.offlineError,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
+                FashionNoticeBanner(
+                    text = state.offlineError,
+                    tone = BannerTone.Error,
+                )
             }
         }
 
         when (val result = state.resultState) {
             SearchUiState.Idle -> item {
-                Text(
-                    text = "Select a predefined style or enter a style description. Occasion, budget, and city are optional.",
-                    style = MaterialTheme.typography.bodyMedium,
+                FashionMessageState(
+                    title = "Ready to search",
+                    subtitle = "Select a style or enter a description above. Occasion, budget, and city are optional.",
                 )
             }
 
             SearchUiState.Loading -> item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp)
-                        .semantics { contentDescription = "Searching clothing listings" },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(8.dp))
-                    Text("Searching clothing listings…")
-                }
+                FashionLoadingState(
+                    message = "Searching clothing listings…",
+                    modifier = Modifier.semantics { contentDescription = "Searching clothing listings" },
+                )
             }
 
             is SearchUiState.Error -> item {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(result.message, color = MaterialTheme.colorScheme.error)
-                    Button(
-                        onClick = onSubmitSearch,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Retry") }
-                }
+                FashionMessageState(
+                    title = "Search failed",
+                    subtitle = result.message,
+                    actionLabel = "Retry",
+                    onAction = onSubmitSearch,
+                    isError = true,
+                )
             }
 
             is SearchUiState.Content -> {
@@ -324,11 +368,25 @@ private fun PreservedCriteriaCard(criteria: SearchCriteriaDto, explanation: Stri
         criteria.budgetPkr?.let { add("Max budget: PKR $it") }
         criteria.city?.let { add("City: $it") }
     }
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Entered criteria preserved", fontWeight = FontWeight.Bold)
-            Text(parts.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
-            Text(explanation, style = MaterialTheme.typography.bodyMedium)
+    FashionCard(contentPadding = PaddingValues(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "Your search",
+                style = MaterialTheme.typography.titleSmall,
+                color = FashionColors.ObsidianInk,
+            )
+            if (parts.isNotEmpty()) {
+                Text(
+                    text = parts.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FashionColors.MutedSlate,
+                )
+            }
+            Text(
+                text = explanation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FashionColors.ObsidianInk,
+            )
         }
     }
 }
@@ -340,19 +398,17 @@ private fun ConflictResolutionCard(
     onClearOccasion: () -> Unit,
     onClearPredefinedStyle: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FashionCard(contentPadding = PaddingValues(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "Preference conflict detected",
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.titleSmall,
+                color = FashionColors.CrimsonError,
             )
             Text(
                 text = conflict.message,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FashionColors.ObsidianInk,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if ("budget_pkr" in conflict.conflictingFields) {
@@ -380,15 +436,24 @@ private fun ConflictResolutionCard(
 
 @Composable
 private fun SearchSummaryCard(summary: SearchSummaryDto) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FashionCard(contentPadding = PaddingValues(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = if (summary.isMocked) "Search summary (development mock)" else "Search summary",
-                fontWeight = FontWeight.Bold,
+                text = "Search summary",
+                style = MaterialTheme.typography.titleSmall,
+                color = FashionColors.ObsidianInk,
             )
-            Text(summary.text, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = summary.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = FashionColors.ObsidianInk,
+            )
             summary.limitations.forEach { limitation ->
-                Text(limitation, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = limitation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FashionColors.MutedSlate,
+                )
             }
         }
     }
@@ -420,34 +485,51 @@ private fun ClosestAlternativeCard(listing: ListingDto, onClick: () -> Unit) {
 @Composable
 private fun OptionalGuidanceSection(
     state: SearchScreenState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
     onSelectColourGuidance: (String) -> Unit,
     onSelectSkinToneGuidance: (String) -> Unit,
     onClearGuidance: () -> Unit,
     onRetryGuidance: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FashionCard(contentPadding = PaddingValues(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Colour & skin-tone guidance (optional)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Colour & skin-tone guidance",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = FashionColors.ObsidianInk,
+                    )
+                    if (!expanded) {
+                        val selected = listOfNotNull(
+                            state.input.colourGuidance,
+                            state.input.skinToneGuidance,
+                        )
+                        Text(
+                            text = if (selected.isEmpty()) "Optional styling advice" else selected.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FashionColors.MutedSlate,
+                        )
+                    }
+                }
                 if (state.input.colourGuidance != null || state.input.skinToneGuidance != null) {
-                    OutlinedButton(
-                        onClick = onClearGuidance,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Clear advice") }
+                    TextButton(onClick = onClearGuidance) { Text("Clear") }
+                }
+                TextButton(onClick = onToggleExpanded) {
+                    Text(if (expanded) "Hide" else "Show")
                 }
             }
-            Text(
-                text = "Advisory text only — does not filter search results or change your criteria.",
-                style = MaterialTheme.typography.bodySmall,
-            )
+            if (expanded) {
+                Text(
+                    text = "Advisory text only — does not filter search results or change your criteria.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FashionColors.MutedSlate,
+                )
             if (state.options.colourOptions.isNotEmpty()) {
                 Text("Colour (optional)", style = MaterialTheme.typography.labelMedium)
                 FlowRow(
@@ -521,6 +603,7 @@ private fun OptionalGuidanceSection(
                         )
                     }
                 }
+            }
             }
         }
     }

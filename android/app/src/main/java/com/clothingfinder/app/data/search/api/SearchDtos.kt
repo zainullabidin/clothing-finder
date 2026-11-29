@@ -3,17 +3,9 @@ package com.clothingfinder.app.data.search.api
 import com.clothingfinder.app.data.api.ListingDto
 import com.google.gson.annotations.SerializedName
 
-data class ClarificationStatusDto(
-    val enabled: Boolean,
-    val status: String,
-    val reason: String,
-    val interpretations: List<String> = emptyList(),
-)
-
 data class SearchOptionsDto(
     @SerializedName("predefined_styles") val predefinedStyles: List<String>,
     val occasions: List<String>,
-    val clarification: ClarificationStatusDto,
     @SerializedName("colour_options") val colourOptions: List<String> = emptyList(),
     @SerializedName("skin_tone_options") val skinToneOptions: List<String> = emptyList(),
 )
@@ -62,8 +54,6 @@ data class SearchConflictDto(
 data class SearchSummaryDto(
     val text: String,
     @SerializedName("provider_mode") val providerMode: String,
-    @SerializedName("is_mocked") val isMocked: Boolean,
-    @SerializedName("clarification_active") val clarificationActive: Boolean = false,
     val limitations: List<String> = emptyList(),
 )
 
@@ -72,7 +62,6 @@ data class SearchResponseDto(
     @SerializedName("match_status") val matchStatus: String,
     val explanation: String,
     val conflicts: List<SearchConflictDto>,
-    val clarification: ClarificationStatusDto,
     val summary: SearchSummaryDto,
     @SerializedName("exact_matches") val exactMatches: List<ListingDto>,
     @SerializedName("closest_alternatives") val closestAlternatives: List<ListingDto>,

@@ -4,6 +4,7 @@ plugins {
 }
 
 val googleServerClientId = providers.gradleProperty("GOOGLE_SERVER_CLIENT_ID").orElse("")
+val apiBaseUrl = providers.gradleProperty("API_BASE_URL").orElse("http://192.168.18.98:8000/")
 
 android {
     namespace = "com.clothingfinder.app"
@@ -22,11 +23,11 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.18.98:8000/\"")
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.get()}\"")
         }
         release {
             isMinifyEnabled = false
-            buildConfigField("String", "API_BASE_URL", "\"http://192.168.18.98:8000/\"")
+            buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.get()}\"")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

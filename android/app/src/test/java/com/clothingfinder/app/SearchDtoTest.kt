@@ -4,31 +4,24 @@ import com.clothingfinder.app.data.search.api.SearchOptionsDto
 import com.clothingfinder.app.data.search.api.SearchResponseDto
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchDtoTest {
     @Test
-    fun parsesSearchOptionsWithDisabledFr02Gate() {
+    fun parsesSearchOptionsWithoutRemovedFr02Fields() {
         val json = """
             {
               "predefined_styles": ["Casual", "Formal"],
-              "occasions": ["Everyday"],
-              "clarification": {
-                "enabled": false,
-                "status": "provisional_disabled",
-                "reason": "Pending client evidence"
-              }
+              "occasions": ["Everyday"]
             }
         """.trimIndent()
         val options = Gson().fromJson(json, SearchOptionsDto::class.java)
         assertEquals(listOf("Casual", "Formal"), options.predefinedStyles)
-        assertFalse(options.clarification.enabled)
+        assertEquals(listOf("Everyday"), options.occasions)
     }
 
     @Test
-    fun parsesClosestAlternativesConflictsAndMockSummary() {
+    fun parsesClosestAlternativesConflictsAndSummary() {
         val json = """
             {
               "criteria": {
@@ -48,27 +41,19 @@ class SearchDtoTest {
                   "suggested_actions": ["Increase or clear budget"]
                 }
               ],
-              "clarification": {
-                "enabled": false,
-                "status": "provisional_disabled",
-                "reason": "Pending client evidence",
-                "interpretations": []
-              },
               "summary": {
                 "text": "Showing 1 closest alternative.",
-                "provider_mode": "deterministic_mock",
-                "is_mocked": true,
-                "clarification_active": false,
-                "limitations": ["Deterministic development summary"]
+                "provider_mode": "deterministic",
+                "limitations": []
               },
               "exact_matches": [],
               "closest_alternatives": [
                 {
                   "id": "id-1",
-                  "name": "Fixture Linen Kurta",
-                  "image_url": "http://image",
+                  "name": "Linen Kurta",
+                  "image_url": "https://example.pk/image.jpg",
                   "price": {"amount": "2499.00", "currency": "PKR"},
-                  "source": {"name": "Fixture", "domain": "fixture.invalid"},
+                  "source": {"name": "Retailer", "domain": "retailer.pk"},
                   "stock": {"status": "IN_STOCK", "display": "In Stock"},
                   "purchase_routes": [],
                   "missing_fields": ["description"],
@@ -86,8 +71,7 @@ class SearchDtoTest {
         assertEquals("CLOSEST_ALTERNATIVES", response.matchStatus)
         assertEquals("1500.00", response.criteria.budgetPkr)
         assertEquals("BUDGET_CONFLICT", response.conflicts.single().code)
-        assertTrue(response.summary.isMocked)
-        assertFalse(response.clarification.enabled)
+        assertEquals("deterministic", response.summary.providerMode)
         assertEquals("Closest alternative", response.closestAlternatives.single().matchLabel)
     }
 }

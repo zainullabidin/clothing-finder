@@ -1,7 +1,6 @@
 package com.clothingfinder.app
 
 import com.clothingfinder.app.data.search.SearchDataSource
-import com.clothingfinder.app.data.search.api.ClarificationStatusDto
 import com.clothingfinder.app.data.search.api.SearchConflictDto
 import com.clothingfinder.app.data.search.api.SearchCriteriaDto
 import com.clothingfinder.app.data.search.api.SearchOptionsDto
@@ -50,17 +49,9 @@ class SearchViewModelTest {
                 matchStatus = "NO_RESULTS",
                 explanation = "No suitable results are available for your selected criteria.",
                 conflicts = emptyList(),
-                clarification = ClarificationStatusDto(
-                    enabled = false,
-                    status = "provisional_disabled",
-                    reason = "Pending client evidence",
-                    interpretations = emptyList(),
-                ),
                 summary = SearchSummaryDto(
                     text = "No suitable clothing results are available.",
-                    providerMode = "deterministic_mock",
-                    isMocked = true,
-                    clarificationActive = false,
+                    providerMode = "deterministic",
                     limitations = emptyList(),
                 ),
                 exactMatches = emptyList(),
@@ -74,7 +65,6 @@ class SearchViewModelTest {
         override suspend fun options() = SearchOptionsDto(
             predefinedStyles = listOf("Casual", "Formal"),
             occasions = listOf("Everyday", "Office / Work"),
-            clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate"),
         )
 
         override suspend fun search(request: SearchRequestDto) = onSearch(request)
@@ -127,7 +117,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun successfulSearchPreservesEnteredCriteriaAndExposesMockSummaryAndDisabledFr02() = runTest {
+    fun successfulSearchPreservesEnteredCriteriaAndResolvesConflictOnlyOnUserAction() = runTest {
         val vm = SearchViewModel(
             dataSource = fakeSource { req ->
                 SearchResponseDto(
@@ -142,8 +132,7 @@ class SearchViewModelTest {
                             suggestedActions = listOf("Clear budget"),
                         )
                     ),
-                    clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate", emptyList()),
-                    summary = SearchSummaryDto("Summary text", "deterministic_mock", true, false, emptyList()),
+                    summary = SearchSummaryDto("Summary text", "deterministic", emptyList()),
                     exactMatches = emptyList(),
                     closestAlternatives = emptyList(),
                     totalExactMatches = 0,
@@ -167,8 +156,7 @@ class SearchViewModelTest {
         assertEquals("linen kurta", vm.state.value.input.styleQuery)
         assertEquals("1500", vm.state.value.input.budgetText)
         assertEquals("Lahore", vm.state.value.input.cityText)
-        assertFalse(content.response.clarification.enabled)
-        assertTrue(content.response.summary.isMocked)
+        assertEquals("Summary text", content.response.summary.text)
 
         // Conflict resolution happens only on explicit user action
         vm.clearBudgetForConflict()

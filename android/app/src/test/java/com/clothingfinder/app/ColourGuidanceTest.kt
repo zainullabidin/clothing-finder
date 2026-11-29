@@ -2,7 +2,6 @@ package com.clothingfinder.app
 
 import com.clothingfinder.app.data.search.SearchDataSource
 import com.clothingfinder.app.data.search.SearchRepository
-import com.clothingfinder.app.data.search.api.ClarificationStatusDto
 import com.clothingfinder.app.data.search.api.ColourGuidanceResponseDto
 import com.clothingfinder.app.data.search.api.GuidanceAdvisoryDto
 import com.clothingfinder.app.data.search.api.SearchApi
@@ -59,7 +58,7 @@ class ColourGuidanceRepositoryTest {
         server.enqueue(
             MockResponse()
                 .setBody(
-                    """{"predefined_styles":["Casual"],"occasions":["Everyday"],"colour_options":["Black","Navy"],"skin_tone_options":["Fair","Olive"],"clarification":{"enabled":false,"status":"provisional_disabled","reason":"Gate"}}"""
+                    """{"predefined_styles":["Casual"],"occasions":["Everyday"],"colour_options":["Black","Navy"],"skin_tone_options":["Fair","Olive"]}"""
                 )
                 .setHeader("Content-Type", "application/json")
         )
@@ -102,7 +101,6 @@ class ColourGuidanceViewModelTest {
         override suspend fun options() = SearchOptionsDto(
             predefinedStyles = listOf("Casual", "Formal"),
             occasions = listOf("Everyday"),
-            clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate"),
             colourOptions = listOf("Black", "Navy"),
             skinToneOptions = listOf("Fair", "Olive"),
         )
@@ -120,8 +118,7 @@ class ColourGuidanceViewModelTest {
                 matchStatus = "NO_RESULTS",
                 explanation = "No results",
                 conflicts = emptyList(),
-                clarification = ClarificationStatusDto(false, "provisional_disabled", "Gate", emptyList()),
-                summary = SearchSummaryDto("Summary", "deterministic_mock", true, false, emptyList()),
+                summary = SearchSummaryDto("Summary", "deterministic", emptyList()),
                 exactMatches = emptyList(),
                 closestAlternatives = emptyList(),
                 totalExactMatches = 0,

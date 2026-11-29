@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.clothingfinder.app.data.search.SearchDataSource
-import com.clothingfinder.app.data.search.api.ClarificationStatusDto
 import com.clothingfinder.app.data.search.api.ColourGuidanceResponseDto
 import com.clothingfinder.app.data.search.api.SearchOptionsDto
 import com.clothingfinder.app.data.search.api.SearchRequestDto
@@ -70,11 +69,6 @@ private fun defaultSearchOptions(): SearchOptionsDto = SearchOptionsDto(
         "University",
         "Wedding / Festive",
         "Evening / Dinner",
-    ),
-    clarification = ClarificationStatusDto(
-        enabled = false,
-        status = "provisional_disabled",
-        reason = "FR-02 AI-assisted style clarification is disabled pending identifiable client approval evidence.",
     ),
     colourOptions = listOf(
         "Black",

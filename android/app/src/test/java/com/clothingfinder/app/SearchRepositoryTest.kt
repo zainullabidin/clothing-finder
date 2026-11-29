@@ -38,16 +38,16 @@ class SearchRepositoryTest {
     fun fetchesOptionsAndSubmitsSearchRequest() = runTest {
         server.enqueue(
             MockResponse()
-                .setBody("""{"predefined_styles":["Casual"],"occasions":["Everyday"],"clarification":{"enabled":false,"status":"provisional_disabled","reason":"Gate"}}""")
+                .setBody("""{"predefined_styles":["Casual"],"occasions":["Everyday"]}""")
                 .setHeader("Content-Type", "application/json")
         )
         val options = repository.options()
         assertEquals("/api/v1/search/options/", server.takeRequest().path)
-        assertFalse(options.clarification.enabled)
+        assertEquals(listOf("Casual"), options.predefinedStyles)
 
         server.enqueue(
             MockResponse()
-                .setBody("""{"criteria":{"predefined_style":"Casual","style_query":null,"occasion":null,"budget_pkr":null,"city":null},"match_status":"NO_RESULTS","explanation":"No suitable results are available for your selected criteria.","conflicts":[],"clarification":{"enabled":false,"status":"provisional_disabled","reason":"Gate","interpretations":[]},"summary":{"text":"No suitable clothing results.","provider_mode":"deterministic_mock","is_mocked":true,"clarification_active":false,"limitations":[]},"exact_matches":[],"closest_alternatives":[],"total_exact_matches":0,"total_closest_alternatives":0,"elapsed_ms":2}""")
+                .setBody("""{"criteria":{"predefined_style":"Casual","style_query":null,"occasion":null,"budget_pkr":null,"city":null},"match_status":"NO_RESULTS","explanation":"No suitable results are available for your selected criteria.","conflicts":[],"summary":{"text":"No suitable clothing results.","provider_mode":"deterministic","limitations":[]},"exact_matches":[],"closest_alternatives":[],"total_exact_matches":0,"total_closest_alternatives":0,"elapsed_ms":2}""")
                 .setHeader("Content-Type", "application/json")
         )
         val result = repository.search(SearchRequestDto(predefinedStyle = "Casual"))
