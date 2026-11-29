@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
 
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from apps.catalog.models import Listing, PurchaseRoute, RetailerSource
 
 
+@override_settings(SERPER_API_KEY="")
 class SearchApiTests(APITestCase):
     def setUp(self):
         self.source = RetailerSource.objects.create(
@@ -68,12 +70,12 @@ class SearchApiTests(APITestCase):
             is_usable=True,
         )
 
-    def test_search_options_endpoint_is_public_and_keeps_fr02_disabled(self):
+    def test_search_options_endpoint_is_public_and_excludes_removed_fr02_clarification(self):
         response = self.client.get(reverse("discovery:search-options"))
         self.assertEqual(response.status_code, 200)
         self.assertIn("Casual", response.data["predefined_styles"])
         self.assertIn("Everyday", response.data["occasions"])
-        self.assertFalse(response.data["clarification"]["enabled"])
+        self.assertNotIn("clarification", response.data)
 
     def test_guest_search_with_style_alone_and_written_query(self):
         response = self.client.post(
@@ -87,9 +89,9 @@ class SearchApiTests(APITestCase):
         self.assertEqual(response.data["exact_matches"][0]["name"], "Fixture Linen Kurta")
         self.assertEqual(response.data["exact_matches"][0]["match_label"], "Exact match")
         self.assertEqual(response.data["closest_alternatives"], [])
-        self.assertFalse(response.data["clarification"]["enabled"])
-        self.assertEqual(response.data["clarification"]["interpretations"], [])
-        self.assertTrue(response.data["summary"]["is_mocked"])
+        self.assertNotIn("clarification", response.data)
+        self.assertEqual(response.data["summary"]["provider_mode"], "deterministic")
+        self.assertNotIn("is_mocked", response.data["summary"])
 
     def test_predefined_style_with_occasion_and_budget_filters_correctly(self):
         response = self.client.post(

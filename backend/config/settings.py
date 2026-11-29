@@ -173,3 +173,7 @@ EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@clothingfinder.local')
+
+SERPER_API_KEY = os.getenv('SERPER_API_KEY', '').strip()
+DEMO_FIXTURES_ENABLED = os.getenv('DEMO_FIXTURES_ENABLED', 'False').lower() == 'true'
+LIVE_DISCOVERY_CACHE_TTL_SECONDS = int(os.getenv('LIVE_DISCOVERY_CACHE_TTL_SECONDS', '300'))

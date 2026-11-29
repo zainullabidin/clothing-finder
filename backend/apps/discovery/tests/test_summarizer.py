@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.test import SimpleTestCase
 
 from apps.discovery.services.summarizer import (
-    DeterministicMockSummarizer,
+    DeterministicSearchSummarizer,
     SearchSummarizer,
     SummarizationInput,
     build_summarization_input,
@@ -12,10 +12,10 @@ from apps.discovery.services.summarizer import (
 
 
 class SearchSummarizerTests(SimpleTestCase):
-    def test_factory_returns_provider_independent_mock_implementation(self):
+    def test_factory_returns_deterministic_summarizer_implementation(self):
         summarizer = get_search_summarizer()
         self.assertIsInstance(summarizer, SearchSummarizer)
-        self.assertIsInstance(summarizer, DeterministicMockSummarizer)
+        self.assertIsInstance(summarizer, DeterministicSearchSummarizer)
 
     def test_summarizer_input_excludes_personal_account_fields(self):
         payload = build_summarization_input(
@@ -45,8 +45,8 @@ class SearchSummarizerTests(SimpleTestCase):
         for forbidden in ("email", "password", "token", "user_id", "google"):
             self.assertNotIn(forbidden, serialized_repr)
 
-    def test_deterministic_mock_summary_is_truthful_for_matches_and_no_results(self):
-        summarizer = DeterministicMockSummarizer()
+    def test_deterministic_summary_is_truthful_for_matches_and_no_results(self):
+        summarizer = DeterministicSearchSummarizer()
         no_match = summarizer.summarize(
             SummarizationInput(
                 criteria={
@@ -63,7 +63,5 @@ class SearchSummarizerTests(SimpleTestCase):
                 conflicts=[],
             )
         )
-        self.assertTrue(no_match.is_mocked)
-        self.assertEqual(no_match.provider_mode, "deterministic_mock")
-        self.assertFalse(no_match.clarification_active)
+        self.assertEqual(no_match.provider_mode, "deterministic")
         self.assertIn("No suitable clothing results", no_match.text)

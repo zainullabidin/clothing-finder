@@ -2,15 +2,14 @@ import re
 import time
 from decimal import Decimal
 
+from apps.catalog.services.live_discovery import (
+    DiscoveryExecutionResult,
+    discover_and_ingest_listings,
+)
 from apps.catalog.services.normalizer import EXCLUDED_TERMS
 from apps.catalog.services.search import CatalogListingRecord, get_eligible_listing_candidates
 
 from .summarizer import build_summarization_input, get_search_summarizer
-
-FR02_CLARIFICATION_ENABLED = False
-FR02_GATE_REASON = (
-    "FR-02 AI-assisted style clarification is disabled pending identifiable client approval evidence."
-)
 
 PREDEFINED_STYLES = (
     "Casual",
@@ -225,6 +224,19 @@ def execute_clothing_search(
     excluded_requested = sorted(set(raw_query_tokens) & EXCLUDED_TERMS)
     effective_query_tokens = [t for t in raw_query_tokens if t not in EXCLUDED_TERMS]
 
+    only_excluded_terms = bool(
+        excluded_requested and not effective_query_tokens and not clean_predefined
+    )
+    if only_excluded_terms:
+        discovery_result = DiscoveryExecutionResult(status="skipped_excluded_terms")
+    else:
+        discovery_result = discover_and_ingest_listings(
+            predefined_style=clean_predefined,
+            style_query=clean_query,
+            occasion=clean_occasion,
+            city=clean_city,
+        )
+
     candidates = get_eligible_listing_candidates()
     conflicts = _detect_input_conflicts(
         predefined_style=clean_predefined,
@@ -303,6 +315,8 @@ def execute_clothing_search(
             explanation = (
                 "No suitable results are available. Shoes and accessories are excluded from Clothing Finder."
             )
+        elif discovery_result.notice:
+            explanation = f"No suitable results are available. {discovery_result.notice}"
         else:
             explanation = "No suitable results are available for your selected criteria."
 
@@ -339,12 +353,7 @@ def execute_clothing_search(
         "match_status": match_status,
         "explanation": explanation,
         "conflicts": conflicts,
-        "clarification": {
-            "enabled": FR02_CLARIFICATION_ENABLED,
-            "status": "provisional_disabled",
-            "reason": FR02_GATE_REASON,
-            "interpretations": [],
-        },
+        "discovery": discovery_result.to_dict(),
         "summary": summary.to_dict(),
         "exact_matches": exact_matches[start:end],
         "closest_alternatives": closest_alternatives[start:end],

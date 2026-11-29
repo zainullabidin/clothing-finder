@@ -1,8 +1,12 @@
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
+from django.conf import settings
 from rest_framework import serializers
 
 from .models import Listing, PurchaseRoute
+
+
+FIXTURE_SOURCE_DOMAIN = "fixture.clothingfinder.invalid"
 
 
 class PurchaseRouteSerializer(serializers.ModelSerializer):
@@ -47,8 +51,22 @@ class ListingSerializer(serializers.ModelSerializer):
         return {"status": listing.stock_status, "display": display}
 
     def get_purchase_routes(self, listing):
+        if (
+            listing.source.domain == FIXTURE_SOURCE_DOMAIN
+            and not getattr(settings, "DEMO_FIXTURES_ENABLED", False)
+        ):
+            return []
         routes = listing.purchase_routes.filter(is_usable=True)
         return PurchaseRouteSerializer(routes, many=True).data
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        image_url = data.get("image_url") or ""
+        if request is not None and "/api/v1/fixture-images/" in image_url:
+            parsed = urlsplit(image_url)
+            data["image_url"] = request.build_absolute_uri(parsed.path)
+        return data
 
     def get_missing_fields(self, listing):
         fields = ("name", "description", "price_amount", "currency")

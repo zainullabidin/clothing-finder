@@ -1,5 +1,6 @@
 import base64
 
+from django.conf import settings
 from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.response import Response
@@ -15,12 +16,18 @@ from .serializers import (
 )
 from .services.comparison import _is_listing_eligible, build_comparison_payload
 from .services.freshness import attempt_refresh_async, needs_refresh
+from .services.live_discovery import FIXTURE_SOURCE_DOMAIN
 
 
 class ListingViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = (permissions.AllowAny,)
     pagination_class = ListingPagination
-    queryset = Listing.objects.select_related("source").prefetch_related("purchase_routes", "facts")
+
+    def get_queryset(self):
+        queryset = Listing.objects.select_related("source").prefetch_related("purchase_routes", "facts")
+        if not getattr(settings, "DEMO_FIXTURES_ENABLED", False):
+            queryset = queryset.exclude(source__domain=FIXTURE_SOURCE_DOMAIN)
+        return queryset
 
     def get_serializer_class(self):
         if self.action == "retrieve":

@@ -1,8 +1,11 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.conf import settings
+
 from apps.catalog.models import Listing, PurchaseRoute
 from apps.catalog.serializers import ListingSerializer
+from apps.catalog.services.live_discovery import FIXTURE_SOURCE_DOMAIN
 from apps.catalog.services.normalizer import EXCLUDED_TERMS
 
 
@@ -32,8 +35,13 @@ def _is_in_clothing_scope(listing: Listing, fact_texts: list[str]) -> bool:
     return not bool(words & EXCLUDED_TERMS)
 
 
-def get_eligible_listing_candidates() -> list[CatalogListingRecord]:
+def get_eligible_listing_candidates(*, include_fixtures: bool | None = None) -> list[CatalogListingRecord]:
     """Centralized Listings & Retrieval read interface for Search & Discovery."""
+    allow_fixtures = (
+        getattr(settings, "DEMO_FIXTURES_ENABLED", False)
+        if include_fixtures is None
+        else include_fixtures
+    )
     queryset = (
         Listing.objects.select_related("source")
         .prefetch_related("purchase_routes", "facts")
@@ -41,6 +49,8 @@ def get_eligible_listing_candidates() -> list[CatalogListingRecord]:
         .filter(purchase_routes__is_usable=True)
         .distinct()
     )
+    if not allow_fixtures:
+        queryset = queryset.exclude(source__domain=FIXTURE_SOURCE_DOMAIN)
 
     records: list[CatalogListingRecord] = []
     stock_labels = dict(Listing.StockStatus.choices)

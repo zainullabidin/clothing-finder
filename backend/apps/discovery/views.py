@@ -11,8 +11,6 @@ from apps.discovery.services.guidance import (
     get_guidance_options,
 )
 from apps.discovery.services.search import (
-    FR02_CLARIFICATION_ENABLED,
-    FR02_GATE_REASON,
     OCCASIONS,
     PREDEFINED_STYLES,
     execute_clothing_search,
@@ -30,11 +28,6 @@ class SearchOptionsView(APIView):
                 "occasions": list(OCCASIONS),
                 "colour_options": guidance_options["colour_options"],
                 "skin_tone_options": guidance_options["skin_tone_options"],
-                "clarification": {
-                    "enabled": FR02_CLARIFICATION_ENABLED,
-                    "status": "provisional_disabled",
-                    "reason": FR02_GATE_REASON,
-                },
             },
             status=status.HTTP_200_OK,
         )

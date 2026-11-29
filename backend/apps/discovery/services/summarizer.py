@@ -18,16 +18,12 @@ class SummarizationInput:
 class SearchSummary:
     text: str
     provider_mode: str
-    is_mocked: bool
-    clarification_active: bool = False
     limitations: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
             "text": self.text,
             "provider_mode": self.provider_mode,
-            "is_mocked": self.is_mocked,
-            "clarification_active": self.clarification_active,
             "limitations": list(self.limitations),
         }
 
@@ -89,10 +85,10 @@ def build_summarization_input(
     )
 
 
-class DeterministicMockSummarizer(SearchSummarizer):
-    """Deterministic development/test summarizer; no external or paid AI calls."""
+class DeterministicSearchSummarizer(SearchSummarizer):
+    """Deterministic search summary generator; no external or paid AI calls."""
 
-    PROVIDER_MODE = "deterministic_mock"
+    PROVIDER_MODE = "deterministic"
 
     def summarize(self, payload: SummarizationInput) -> SearchSummary:
         style_parts = [
@@ -105,9 +101,7 @@ class DeterministicMockSummarizer(SearchSummarizer):
         ]
         style_label = " / ".join(style_parts) if style_parts else "selected style"
 
-        limitations = [
-            "Deterministic development summary; live AI summarization provider and privacy policy remain pending approval."
-        ]
+        limitations: list[str] = []
 
         if payload.match_status == "EXACT_MATCH":
             preview = ", ".join(
@@ -152,12 +146,10 @@ class DeterministicMockSummarizer(SearchSummarizer):
         return SearchSummary(
             text=text,
             provider_mode=self.PROVIDER_MODE,
-            is_mocked=True,
-            clarification_active=False,
             limitations=limitations,
         )
 
 
 def get_search_summarizer() -> SearchSummarizer:
-    """Server-side summarizer factory; uses deterministic mock until provider approval."""
-    return DeterministicMockSummarizer()
+    """Server-side summarizer factory."""
+    return DeterministicSearchSummarizer()
