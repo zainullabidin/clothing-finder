@@ -1138,3 +1138,23 @@ None — documentation only.
   - `python manage.py test apps --noinput` → `Ran 179 tests in 185.041s — OK`
   - `./android/gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 10s`
   - `./android/gradlew -p android testDebugUnitTest --rerun-tasks --offline` → `BUILD SUCCESSFUL in 1m 21s` (`Suites: 26, Tests: 86, Failures: 0, Errors: 0, Skipped: 0`)
+
+
+## BUG-07 — Password Reset / Login Defect Fix (2026-11-29)
+
+- **Scope:** Physical-device bug fix. After a successful password reset, login with the new password repeatedly returned HTTP 400. Subsequent reset attempts also returned HTTP 400.
+- **Root Causes (two independent issues):**
+  1. **Backend — `TokenSerializer.token` had `trim_whitespace=False`.** When a user copies a reset token from an email body and surrounding whitespace or newlines are included, `consume_token()` computes a SHA-256 digest of `" rawtoken\n"` which never matches any stored digest → `ValueError: "Invalid or expired token."` → HTTP 400.
+  2. **Android — `AuthRepository` had no HTTP error body parsing.** When the backend returns HTTP 400 with `{"non_field_errors": ["Invalid email or password."]}` or `{"detail": "Invalid or expired token."}`, Retrofit threw a generic `HttpException`. The ViewModel caught it and displayed the raw generic message instead of the server's meaningful error. Additionally, auth endpoints did not trim email/token strings before sending.
+- **Files Changed (5):**
+  - `backend/apps/accounts/serializers.py` — `TokenSerializer.token`: `trim_whitespace=False` → `trim_whitespace=True`
+  - `backend/apps/accounts/tests/test_auth_api.py` — Added `test_full_password_reset_then_login_with_new_password_and_pasted_token_whitespace` (regression test; confirmed failing before fix)
+  - `android/app/src/main/java/com/clothingfinder/app/data/auth/AuthRepository.kt` — Added `safeAuthCall`/`extractErrorDetail` with priority-key JSON parsing; all 10 auth method implementations route through `safeAuthCall`; email and token trimmed before sending
+  - `android/app/src/main/java/com/clothingfinder/app/ui/auth/AuthScreens.kt` — Token field: `singleLine = true`, `autoCorrectEnabled = false`; `LaunchedEffect` clears fields on success; email/password fields set `KeyboardType.Email`/`Password` with `autoCorrectEnabled = false`
+  - `android/app/src/test/java/com/clothingfinder/app/AuthRepositoryTest.kt` — Added `loginSurfacesSafeUserFacingMessageOnHttp400` and `resetPasswordSurfacesDetailAndFieldErrorsAndTrimsToken` (confirmed failing before fix)
+- **Test Results (after fix):**
+  - `python manage.py test apps.accounts --noinput` → `Ran 45 tests in 79.240s — OK` (includes new regression test)
+  - Android `testDebugUnitTest` → `BUILD SUCCESSFUL` — Total: 88 tests, Failures: 0, Errors: 0
+- **Commit:** `5d2aedf` on `dev/zain` — `fix(auth): trim token whitespace and surface meaningful HTTP 400 errors (BUG-07)`
+- **Not pushed** — awaiting human review and approval.
+- **Human approval required** before marking slice Accepted.
