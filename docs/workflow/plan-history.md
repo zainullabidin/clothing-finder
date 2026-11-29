@@ -461,3 +461,15 @@ Human review: Pending
   - Created `README.md` documenting backend/Android setup, environment variables, and test commands.
   - Verified backend (`173/173` tests OK, system check & migration check clean) and Android (`BUILD SUCCESSFUL`, unit tests, debug APK, and lint clean).
 - Human review: Pending
+
+
+## Version 2.15 (Live Integration & Physical Device Defect Fixes — 2026-11-29)
+
+- Updated by: Antigravity
+- Affected slices: S-01, S-02 (`Under Review`; live retailer source approval remains gated; physical-device acceptance pending)
+- Changes:
+  - Connected `discover_and_ingest_listings()` (`SerperClient` -> `validate_retailer_url` -> `SafeFetcher` -> `persist_extracted_listing`) into `execute_clothing_search()` with TTL caching, 4s budget, and approved-source enforcement.
+  - Isolated `fixture.clothingfinder.invalid` demonstration fixtures from normal live endpoints (`DEMO_FIXTURES_ENABLED=False` default).
+  - Completed `FR-02` / `FR-07` / `deterministic_mock` removal across backend and Android DTOs/UI/tests.
+  - Refined `ListingListScreen` and `SearchScreen` for physical-device ergonomics and externalized `API_BASE_URL` in Gradle with `network_security_config.xml`.
+- Human review: Pending

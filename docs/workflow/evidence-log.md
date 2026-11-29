@@ -1098,3 +1098,26 @@ None — documentation only.
   - `python manage.py makemigrations --check --dry-run` → `No changes detected`
   - `JWT_SIGNING_KEY=dummy-test-key python manage.py test apps --noinput` → `Ran 173 tests in 132.345s — OK`
   - `./gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline` → `BUILD SUCCESSFUL in 36s`
+
+
+## Live Integration & Physical Device Defect Fixes (2026-11-29)
+
+- **Scope:** Connected live Serper discovery pipeline into `execute_clothing_search()`, isolated S-02 demonstration fixtures from normal live endpoints, completed removal of `FR-02` / `FR-07` / development-mock code and UI strings, improved physical-device UI on `ListingListScreen` and `SearchScreen`, externalized `API_BASE_URL` via Gradle property, and restricted cleartext HTTP via `network_security_config.xml`.
+- **Status Control:** Physical-device acceptance remains pending human verification and owner approval of real Pakistani retailer sources (`SAPPHIRE`, `Outfitters`, `Khaadi` remain `CANDIDATE` with `extraction_enabled=False`).
+- **Backend files modified/created:**
+  - `backend/config/settings.py` (`SERPER_API_KEY`, `DEMO_FIXTURES_ENABLED`, `LIVE_DISCOVERY_CACHE_TTL_SECONDS`)
+  - `backend/apps/catalog/services/live_discovery.py` (`discover_and_ingest_listings`, `build_discovery_query`, TTL cache, approved-source enforcement)
+  - `backend/apps/catalog/services/search.py` (fixture isolation in `get_eligible_listing_candidates`)
+  - `backend/apps/catalog/views.py` (fixture isolation in `ListingViewSet.get_queryset`)
+  - `backend/apps/catalog/serializers.py` (fixture route isolation and host-relative `fixture-images` URL rewriting)
+  - `backend/apps/discovery/services/search.py` (live discovery wiring; removed `FR02_CLARIFICATION_ENABLED`, `FR02_GATE_REASON`, `clarification` payload)
+  - `backend/apps/discovery/services/summarizer.py` (removed `is_mocked`, `clarification_active`, `deterministic_mock` mode)
+  - `backend/apps/discovery/views.py` (removed `clarification` from `SearchOptionsView`)
+  - `backend/apps/catalog/tests/test_live_discovery.py` (6 new regression tests)
+  - `backend/apps/discovery/tests/test_search_api.py`, `backend/apps/discovery/tests/test_summarizer.py`
+- **Android files modified/created:**
+  - `android/app/build.gradle.kts` (externalized `API_BASE_URL` Gradle property)
+  - `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/res/xml/network_security_config.xml` (local dev cleartext restriction)
+  - `android/app/src/main/java/com/clothingfinder/app/data/search/api/SearchDtos.kt`, `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchViewModel.kt`
+  - `android/app/src/main/java/com/clothingfinder/app/ui/listings/ListingScreens.kt`, `android/app/src/main/java/com/clothingfinder/app/ui/search/SearchScreen.kt`
+  - `android/app/src/test/java/com/clothingfinder/app/SearchDtoTest.kt`, `SearchRepositoryTest.kt`, `SearchViewModelTest.kt`, `ColourGuidanceTest.kt`, `android/app/src/androidTest/java/com/clothingfinder/app/SearchScreensTest.kt`
