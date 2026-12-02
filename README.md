@@ -1,99 +1,91 @@
 # Clothing Finder for Pakistan
 
-An Android (Kotlin / Jetpack Compose) and Django REST Framework application for discovering eligible Pakistani clothing listings, comparing items, creating outfits, tracking a shopping checklist, managing personal size profiles, and saving favourites with offline support.
+**Clothing Finder for Pakistan passed its AI-Driven Development Lifecycle (AI-DLC) assessment.** Final checks are still pending. We’re tightening how the app finds clothing listings, polishing the Android UI and UX, and running another round of end-to-end checks.
 
-## Architecture & Scope
+## What we built
 
-- **Backend:** Django 5 + Django REST Framework + PostgreSQL (`backend/`)
-- **Android:** Kotlin + Jetpack Compose + Material 3 (`android/`)
-- **Local Persistence:** SQLite (`OfflineCacheStore` for offline favourites/results; `ChecklistSqliteStore` for device-local shopping checklist) + Android Keystore AES-GCM encrypted session storage (`AuthSessionStore`)
-- **External Integrations:**
-  - **Serper.dev** (`gl=pk` with optional city targeting) for SERP discovery (free allowance only; credentials server-side)
-  - **Frankfurter v2** for live PKR currency conversion (no API key required)
-  - **Google OAuth 2.0 / OIDC** via Android Credential Manager + backend `google-auth` verification
-- **Active Slices:** S-01 through S-10, S-12 through S-16 (FR-02 and FR-07 / S-11 removed due to insufficient client evidence).
+Clothing Finder is an Android app for discovering and planning clothing purchases in Pakistan.
 
----
+- Search by style, view product details and listing freshness, and open purchase or store links when available.
+- Compare items, build outfits, check costs in PKR, and get colour guidance.
+- Save your sizes, track purchases, and report inaccurate listings.
+- Save favourites, revisit cached results offline while signed in, and sync eligible favourite changes when you reconnect.
 
-## Prerequisites
+## How we built it
 
-- **Python:** 3.13+
-- **PostgreSQL:** Running locally (default port `5432`)
-- **Android Studio / JDK:** Java 17+ (e.g. Android Studio bundled JBR at `/Applications/Android Studio.app/Contents/jbr/Contents/Home`)
-- **Android SDK:** Compile/Target SDK 35, Min SDK 26
+We worked as a four-person Software Engineering team on one shared development machine. We used Codex for focused implementation and testing tasks. The team made scope decisions, reviewed the results, and approved integration.
 
----
+1. **Validate and plan.** Review the [requirements](docs/requirements/PRD.md) and [architecture](docs/architecture/architecture.md), then map the work in the [implementation plan](plan.md).
+2. **Prepare supporting artefacts.** Define acceptance criteria, test cases, and decisions that need human review.
+3. **Build in vertical slices.** Implement one user-visible feature at a time across the Android app and backend where needed. Test each slice, review the results, and record the decision before integration.
+4. **Validate the integrated app.** Run backend regression tests, Android unit tests, a debug build, and lint. Track results in the [workflow evidence log](docs/workflow/evidence-log.md) and [plan history](docs/workflow/plan-history.md).
 
-## Backend Setup (`backend/`)
+The four batches covered discovery and account access, favourites and offline behaviour, outfits and personalisation, and shopping tools. The final scope includes **15 active slices**. Complete outfit suggestions were removed during scope review. Users can build their own outfits.
 
-1. **Create and activate a virtual environment:**
-   ```bash
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+The integration log records **179 passing backend tests**, **86 passing Android JVM unit tests**, and a successful debug build and lint run. A later password-reset fix records **45 passing account tests** and **88 passing Android JVM unit tests**. The [evidence log](docs/workflow/evidence-log.md) lists what each run covered.
 
-2. **Configure environment variables:**
-   Copy `backend/.env.example` to `backend/.env` and fill in your local values (never commit `.env`):
+## Tech stack
 
-   | Variable | Required | Description |
-   |---|---|---|
-   | `DJANGO_SECRET_KEY` | Yes | Django cryptographic secret key |
-   | `DJANGO_DEBUG` | Yes | `True` for local development, `False` otherwise |
-   | `DB_NAME` | Yes | PostgreSQL database name |
-   | `DB_USER` | Yes | PostgreSQL username |
-   | `DB_PASSWORD` | Yes | PostgreSQL password |
-   | `DB_HOST` | Yes | PostgreSQL host (e.g. `localhost`) |
-   | `DB_PORT` | Yes | PostgreSQL port (e.g. `5432`) |
-   | `JWT_SIGNING_KEY` | Yes | Long random string for HS256 JWT signing |
-   | `SERPER_API_KEY` | For live search | Serper.dev API key (keep server-side only) |
-   | `GOOGLE_OIDC_CLIENT_ID` | For Google Sign-in | Google OAuth 2.0 Web Client ID |
-   | `EMAIL_BACKEND` | Optional | Defaults to Django console backend in dev; set SMTP backend for real email |
-   | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | For SMTP | Required only when sending real verification/reset emails |
+- **Android:** Kotlin, Jetpack Compose, and Material 3
+- **Backend:** Python, Django 5, Django REST Framework, and PostgreSQL
+- **Device storage:** SQLite for cached data and the shopping checklist, plus Android Keystore-backed session storage
+- **Integrations:** Serper.dev for search discovery, Frankfurter v2 for currency conversion, and Google OAuth 2.0 / OIDC for sign-in
 
-3. **Apply migrations and create an admin user (for Django Admin report review):**
-   ```bash
-   python manage.py migrate
-   python manage.py createsuperuser
-   ```
+## Run locally
 
-4. **Run the development server:**
-   ```bash
-   python manage.py runserver 0.0.0.0:8000
-   ```
-   Django Admin is available at `http://localhost:8000/admin/` (used to review `ListingReport` submissions).
+### Backend
 
----
+You’ll need Python 3.13+ and a local PostgreSQL database.
 
-## Android Setup (`android/`)
-
-1. Open `android/` in Android Studio, or build from CLI using the Gradle wrapper.
-2. **Backend API URL:** Configured in `android/app/build.gradle.kts` via `buildConfigField("String", "API_BASE_URL", ...)`.
-   - For physical device on LAN, set to your machine's LAN IP (e.g. `"http://192.168.18.98:8000/"`).
-   - For Android Emulator, set to `"http://10.0.2.2:8000/"`.
-3. **Build debug APK:**
-   ```bash
-   JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
-     ./android/gradlew -p android assembleDebug
-   ```
-   Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
-
----
-
-## Running Tests
-
-### Backend Tests
 ```bash
 cd backend
+python3 -m venv .venv
 source .venv/bin/activate
-JWT_SIGNING_KEY=dummy-test-key python manage.py check
-JWT_SIGNING_KEY=dummy-test-key python manage.py makemigrations --check --dry-run
-JWT_SIGNING_KEY=dummy-test-key python manage.py test apps --noinput
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-### Android Unit Tests & Lint
+Fill in `.env` with your local database settings, `DJANGO_SECRET_KEY`, and `JWT_SIGNING_KEY`. Keep `.env` out of Git. Configure provider credentials only for the integrations you need.
+
 ```bash
-JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
-  ./android/gradlew -p android testDebugUnitTest assembleDebug lintDebug --offline
+python manage.py migrate
+DEMO_FIXTURES_ENABLED=True python manage.py runserver 0.0.0.0:8000
+```
+
+To review listing reports in Django Admin, run `python manage.py createsuperuser` and open `http://localhost:8000/admin/`.
+
+### Android
+
+Open `android/` in Android Studio. The project uses **SDK 37** to compile and target, with **SDK 26** as the minimum.
+
+- **Emulator:** Use `http://10.0.2.2:8000/`.
+- **Physical device:** Use your computer’s LAN IP on port `8000`. Connect both devices to the same network.
+- For local HTTP, include the development host in Django’s `DJANGO_ALLOWED_HOSTS` and in the Android debug network security allowlist.
+
+From the repository root, build the debug APK with the Gradle wrapper:
+
+```bash
+./android/gradlew -p android -PAPI_BASE_URL=http://10.0.2.2:8000/ assembleDebug
+```
+
+The APK is generated at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Try the demo
+
+With demo fixtures enabled, search for **kurta**, open **Fixture Linen Kurta**, and add it to an outfit. This flow uses demo data. The [integration handoff](LIVE_INTEGRATION_HANDOFF.md) records the status of live retailer sources.
+
+## Run tests
+
+Backend checks from the `backend/` directory with the virtual environment active:
+
+```bash
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test apps --noinput
+```
+
+Android unit tests, debug build, and lint from the repository root:
+
+```bash
+./android/gradlew -p android testDebugUnitTest assembleDebug lintDebug
 ```
